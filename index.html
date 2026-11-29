@@ -361,7 +361,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <span class="eyebrow">Démo · V1.7.1 · Néo &amp; Kang</span>
+      <span class="eyebrow">Démo · V1.8.0 · Néo &amp; Kang</span>
       <h1>Planning du service</h1>
     </div>
     <div class="month">
@@ -374,6 +374,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
 
   <div class="toolbar" id="toolbar">
     <button class="btn primary" id="genBtn">Générer le planning</button>
+    <button class="btn" id="yearBtn" title="Du mois affiché jusqu’à décembre, en suivant les cycles du prévisionnel">Générer l’année</button>
     <button class="btn" id="undoBtn" disabled title="Annuler la dernière modification (Ctrl+Z)">Annuler</button>
     <button class="btn" id="clearBtn">Effacer le généré</button>
     <span class="sep"></span>
@@ -404,7 +405,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
     <section class="panel">
       <h3>Légende</h3>
       <div class="legend" id="legend"></div>
-      <p class="note"><strong>Jours de repos</strong> (en petit gris) : code attribué automatiquement, 2 RH par semaine (le dimanche et le samedi d’abord), les Rtp des temps partiels, JF les jours fériés, RC le reste. Un code posé à la main est gardé.</p>
+      <p class="note"><strong>Jours de repos</strong> (en petit gris) : code attribué automatiquement. Samedi et dimanche libres : RH ; 2 RH par semaine (ceux du cycle d’abord) ; Rtp des temps partiels, d’abord sur les B100 du cycle ; JF les jours fériés ; RC le reste en semaine. Un code posé à la main est gardé.</p>
       <p class="note">Touchez un chiffre des lignes « Jour » ou « Nuit » pour voir qui peut prendre le poste. Le générateur garde les cases saisies à la main (coin bleu), les congés, formations et repos souhaités, et les trames fixes.</p>
     </section>
   </div>
@@ -414,7 +415,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
 <dialog class="wdlg" id="dlg" aria-labelledby="dlgTitle"></dialog>
 <div class="toast" id="toast" hidden></div>
 
-<script src="planner.js?v=ml-1.7.1"></script>
+<script src="planner.js?v=ml-1.8.0"></script>
 <script>
 (function () {
   'use strict';
@@ -424,7 +425,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
   var DOW2 = ['Di', 'Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa'];
   var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   var WEEK = [1, 2, 3, 4, 5, 6, 0];
-  var CODES = { J: 'Jour 7h–19h (12 h)', N: 'Nuit 19h–7h (12h50)', B: 'Case provisoire du prévisionnel (B100), plus générée', CA: 'Congé annuel', RsA: 'Repos souhaité', FC: 'Formation (7 h)', Rtp: 'Repos temps partiel', RH: 'Repos hebdomadaire', RC: 'Repos compensateur', RPV: 'Repos de veille', JF: 'Jour férié non travaillé', Ext: 'En prêt dans un autre service' };
+  var CODES = { J: 'Jour 7h–19h (12 h)', N: 'Nuit 19h–7h (12h50)', B: 'Case souple du cycle (B100) : devient jour, nuit ou repos, plus générée', CA: 'Congé annuel', RsA: 'Repos souhaité', FC: 'Formation (7 h)', Rtp: 'Repos temps partiel', RH: 'Repos hebdomadaire', RC: 'Repos compensateur', RPV: 'Repos de veille', JF: 'Jour férié non travaillé', Ext: 'En prêt dans un autre service' };
   var BRUSHES = [['J', 'N'], ['CA', 'RsA', 'FC'], ['RH', 'RC', 'Rtp'], ['pin', 'erase']];
   var QUALIFS = [['PDE', 'Infirmière puéricultrice (PDE)'], ['IDE', 'Infirmière (IDE)'], ['AP', 'Auxiliaire de puériculture (AP)']];
   var GROUPS = [['inf', 'IDE / PDE'], ['ap', 'AP']];
@@ -456,13 +457,13 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
   function plansLus() { if (!lsPlans) lsPlans = lsRead().plans || {}; return lsPlans; }
   function save() { var o = lsRead(); o.modifDepuis = o.modifDepuis || new Date().toISOString(); o.team = state.team; o.plans = o.plans || {}; if (state.plan) o.plans[key()] = state.plan; lsWrite(o); }
   function defaultPlan() { return { year: state.y, month: state.m, holidays: P.holidaysDefault(state.y, state.m), cells: {} }; }
-  function loadMonth() {
+  function loadMonth() { chargerMois(); state.undo = []; render(); }
+  function chargerMois() {
     var o = lsRead();
     state.plan = (o.plans && o.plans[key()]) || defaultPlan();
     state.plan.cells = state.plan.cells || {};
     state.prevPlan = (o.plans && o.plans[shiftKey(key(), -1)]) || null;
     state.nextPlan = (o.plans && o.plans[shiftKey(key(), 1)]) || null;
-    state.undo = []; render();
   }
   /* Anonymisation (V1.1.1) : renomme les prénoms en double et les unités dans les données déjà enregistrées */
   var RENOMS = { Ma1: 'Mar', Ma2: 'Mae', Ma3: 'Mat', Em1: 'Emi', Em2: 'Eme', An1: 'Ann', An2: 'Ank', El1: 'Elo', El2: 'Ely' };
@@ -487,8 +488,27 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
       ['1', '2', '3'].forEach(function (d) { var pc = P.parseCell(r[d]); if (!pc.l && ['', 'J', 'N', 'B', 'RPV', 'RH', 'RC'].indexOf(pc.c) >= 0) r[d] = 'Ext'; });
       (o.migre = o.migre || {}).loExt = true; ch = true;
     }
+    // Réponse du 29 novembre : Lo n'était pas en prêt du 1er au 3 janvier mais en récupération
+    if (jan && lo && !(o.migre || {}).loRepos) {
+      var rl = (jan.cells = jan.cells || {}).Lo = jan.cells.Lo || {}, rep = { 1: '!JF', 2: '!RH', 3: '!RH' };
+      Object.keys(rep).forEach(function (d) { if (rl[d] === 'Ext') rl[d] = rep[d]; });
+      (o.migre = o.migre || {}).loRepos = true; ch = true;
+    }
+    // Au plus 2 postes d'affilée (V1.8.0) : anciennes valeurs par défaut enregistrées dans les règles
+    var Rg = o.team.rules || {};
+    if (+Rg.maxSuite === 5) { delete Rg.maxSuite; ch = true; } if (+Rg.maxSuite12 === 3) { delete Rg.maxSuite12; ch = true; }
     if (ch) lsWrite(o);
     return o;
+  }
+  /* V1.8.0 : cycles du prévisionnel (roulements) et affectations, repris de l'exemple pour une équipe enregistrée avant */
+  function completerCycles() {
+    if (!state.team || state.team.cycles) return;
+    fetch('exemple.json').then(function (r) { return r.json(); }).then(function (ex) {
+      var t = state.team, et = ex.team; if (!et || !et.cycles || t.cycles) return;
+      t.cycles = et.cycles; t.cyclesDepuis = et.cyclesDepuis;
+      (et.staff || []).forEach(function (e) { var s = person(e.id); if (!s) return; ['cycle', 'cycleSem', 'cycleDate', 'maxPostes', 'heuresAn', 'weTravailRef'].forEach(function (f) { if (e[f] !== undefined && s[f] === undefined) s[f] = e[f]; }); });
+      save(); render(); toast('Cycles du prévisionnel ajoutés à votre équipe : régénérez les mois pour qu’ils en tiennent compte', 10000);
+    }).catch(function () { });
   }
   function boot() {
     var o = lsRead(), ancien = false;
@@ -498,7 +518,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
       state.team = team; state.y = y; state.m = m;
       if (plans) lsWrite({ team: team, plans: plans });
       $('statusTxt').textContent = 'Enregistré dans ce navigateur';
-      loadMonth();
+      loadMonth(); completerCycles();
     }
     if (o.team && (o.team.staff || []).length) { var k = o.last || Object.keys(o.plans || {}).sort().pop(); var now = new Date(); start(o.team, null, k ? +k.slice(0, 4) : now.getFullYear(), k ? +k.slice(5, 7) : now.getMonth() + 1); return; }
     fetch('exemple.json').then(function (r) { return r.json(); }).then(function (ex) { start(ex.team, ex.plans, 2027, 1); toast(ancien ? 'Données d’une ancienne version de la démo mises de côté : exemple de janvier 2027 chargé' : 'Exemple chargé : janvier 2027', ancien ? 10000 : undefined); })
@@ -539,14 +559,17 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
   }
   function carries() { var o = {}; staff().forEach(function (s) { o[s.id] = carryIn(s) + (+((state.plan.adjust || {})[s.id]) || 0); }); return o; }
   function baseOpts(extra) {
-    var o = { staff: staff(), units: units(), rules: state.team.rules, year: state.y, month: state.m, plan: state.plan, holidays: state.plan.holidays, cells: state.plan.cells, prev: prevForEngine() };
+    var o = { staff: staff(), units: units(), rules: state.team.rules, cycles: state.team.cycles, cyclesDepuis: state.team.cyclesDepuis, year: state.y, month: state.m, plan: state.plan, holidays: state.plan.holidays, cells: state.plan.cells, prev: prevForEngine() };
     for (var k in (extra || {})) o[k] = extra[k];
     return o;
   }
 
   /* ---------- actions ---------- */
-  function pushUndo() { state.undo.push(clone(state.plan)); if (state.undo.length > 40) state.undo.shift(); }
-  function undo() { if (!state.undo.length) return; state.plan = state.undo.pop(); save(); render(); }
+  function pushUndo() { state.avantAnnee = null; state.undo.push(clone(state.plan)); if (state.undo.length > 40) state.undo.shift(); }
+  function undo() {
+    if (state.avantAnnee) { var o = lsRead(); o.plans = state.avantAnnee; state.avantAnnee = null; lsWrite(o); loadMonth(); toast('Mois remis comme avant la génération de l’année'); return; }
+    if (!state.undo.length) return; state.plan = state.undo.pop(); save(); render();
+  }
   /* Codes posés sur des jours ouvrés seulement quand on glisse sur plusieurs jours (congé d'une semaine,
      formation) : un samedi, un dimanche ou un férié pris dans la plage reste tel quel. */
   var OUVRES = { CA: 1, FC: 1, B: 1, Rtp: 1 };
@@ -578,13 +601,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
     var btn = $('genBtn'); btn.disabled = true; btn.textContent = 'Calcul en cours…';
     setTimeout(function () {
       try {
-        pushUndo();
-        // Trame fixe sans aucune case ce mois-ci : la ligne est générée (sinon personne ne la remplit), à vérifier
-        staff().forEach(function (s) {
-          if (s.trameFixe && !Object.keys(state.plan.cells[s.id] || {}).length) (state.plan.trameAuto = state.plan.trameAuto || {})[s.id] = true;
-        });
-        var res = P.generate(baseOpts({ carry: carries(), seed: (Date.now() % 100000) + 1 }));
-        state.plan.cells = res.cells; save(); render();
+        pushUndo(); genererMois(); render();
         var ev = P.evaluate(baseOpts());
         toast(ev.missing ? 'Planning généré : ' + ev.missing + ' poste(s) restent à couvrir' : 'Planning généré : tous les postes sont couverts');
       } catch (e) {
@@ -592,6 +609,44 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
         toast('Erreur pendant la génération : ' + (e && e.message ? e.message : e), 15000);
       } finally { btn.disabled = false; btn.textContent = 'Générer le planning'; }
     }, 30);
+  }
+  /* Génère le mois affiché (état courant) et l'enregistre. Trame fixe sans cycle et sans aucune case ce mois-ci : la
+     ligne est générée (sinon personne ne la remplit), à vérifier ; avec un cycle, elle suit le cycle. */
+  function genererMois() {
+    staff().forEach(function (s) {
+      if (s.trameFixe && !s.cycle && !Object.keys(state.plan.cells[s.id] || {}).length) (state.plan.trameAuto = state.plan.trameAuto || {})[s.id] = true;
+    });
+    var res = P.generate(baseOpts({ carry: carries(), seed: (Date.now() % 100000) + 1 }));
+    state.plan.cells = res.cells; save();
+  }
+  /* Génère du mois affiché jusqu'à décembre, mois après mois (chaque mois part de la fin du précédent et des cumuls).
+     « Annuler » juste après remet tous ces mois comme avant. */
+  function genererAnnee() {
+    if (!staff().length) { toast('Aucune personne dans l’équipe', 6000); return; }
+    var z = $('confirmZone'), y = state.y, m0 = state.m, n = 13 - m0;
+    z.innerHTML = '<div class="confirm"><span>Générer ' + (n > 1 ? 'de ' + MONTHS[m0 - 1] + ' à décembre ' + y + ' (' + n + ' mois, environ ' + (n * 2) + ' secondes)' : MONTHS[m0 - 1] + ' ' + y) + ' en suivant les cycles du prévisionnel ? Les postes déjà générés sont recalculés ; congés, formations, demandes, trames fixes et cases fixées restent.</span><button class="btn" id="yYes">Générer</button><button class="btn" id="yNo">Garder</button></div>';
+    $('yNo').onclick = function () { z.innerHTML = ''; };
+    $('yYes').onclick = function () {
+      z.innerHTML = '';
+      var avant = clone(lsRead().plans || {}), btn = $('yearBtn'), gb = $('genBtn'), m = m0, bilan = [];
+      btn.disabled = gb.disabled = true;
+      var fin = function (err) {
+        state.y = y; state.m = m0; loadMonth(); state.avantAnnee = err ? null : avant; render();
+        btn.disabled = gb.disabled = false; btn.textContent = 'Générer l’année';
+        if (err) { toast('Erreur pendant la génération de ' + MONTHS[m - 1] + ' : ' + (err.message || err), 15000); return; }
+        var manque = bilan.reduce(function (a, b) { return a + b.manque; }, 0);
+        toast(bilan.length + ' mois générés' + (manque ? ' : ' + manque + ' poste(s) restent à couvrir (' + bilan.filter(function (b) { return b.manque; }).map(function (b) { return b.nom + ' ' + b.manque; }).join(', ') + ')' : ' : tous les postes sont couverts') + '. « Annuler » remet ces mois comme avant.', 12000);
+      };
+      var etape = function () {
+        try {
+          btn.textContent = 'Calcul : ' + MONTHS[m - 1] + ' (' + (m - m0 + 1) + '/' + n + ')';
+          state.y = y; state.m = m; chargerMois(); genererMois();
+          bilan.push({ nom: MONTHS[m - 1], manque: P.evaluate(baseOpts()).missing });
+        } catch (e) { if (window.console) console.error(e); fin(e); return; }
+        if (m < 12) { m++; setTimeout(etape, 30); } else fin();
+      };
+      setTimeout(etape, 30);
+    };
   }
   function clearGenerated() {
     var z = $('confirmZone');
@@ -637,7 +692,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
   function render() {
     if (!state.team || !state.plan) return;
     $('monthTitle').textContent = MONTHS[state.m - 1] + ' ' + state.y;
-    $('undoBtn').disabled = !state.undo.length;
+    $('undoBtn').disabled = !state.undo.length && !state.avantAnnee;
     var o = lsRead(); if (o.last !== key()) { o.last = key(); lsWrite(o); }
     var ev = P.evaluate(baseOpts({ carry: carries() }));
     renderStatus(); renderSummary(ev); renderPalette(); renderGrid(ev); renderKpi(ev); renderIssues(ev); renderLegend(); renderSettings();
@@ -669,6 +724,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
     if (prefs) h += '<span class="pill warn">' + prefs + ' préférence(s) non respectée(s)</span>';
     if (planned) h += '<span class="pill" title="Écart moyen entre les heures planifiées et la cible de chacune (temps théorique corrigé du cumul)">Écart moyen à la cible : ' + fmtA(avg) + '</span>';
     if (ev.excess) h += '<span class="pill warn">' + ev.excess + ' poste(s) en sureffectif</span>';
+    if (planned && ev.people.some(function (p) { return p.cycle; })) h += '<span class="pill" title="Postes du cycle déplacés ou enlevés, et postes ajoutés sur un repos prévu (hors congés, demandes et cases fixées)">Écarts au cycle : ' + ev.ecarts + '</span>';
     h += prevForEngine() ? '<span class="pill ok">Suite de ' + pm + '</span>' : '<span class="pill">' + pm.charAt(0).toUpperCase() + pm.slice(1) + ' non planifié</span>';
     var auto = Object.keys(state.plan.trameAuto || {}).map(person).filter(Boolean);
     if (auto.length) h += '<span class="pill warn" title="Ces personnes sont en trame fixe mais leur trame n’était pas saisie pour ce mois : leur ligne a été générée. Corrigez-la si besoin, puis gardez-la comme trame.">Trame fixe non saisie : ' + auto.map(dname).map(esc).join(', ') + ' — ligne générée, à vérifier <button class="lnk" id="keepTrame">Garder comme trame</button></span>';
@@ -863,7 +919,9 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
     h += tile('Couverture des postes', nb(tx, tx > 99.5 && tx < 100 ? 1 : 0) + ' %', st.have + ' / ' + st.need + ' postes de 12 h', 'Postes de jour et de nuit pourvus, par rapport aux besoins réglés dans « Équipe & règles »', st.missing ? 'err' : 'ok', st.missing ? '✕ ' + st.missing + ' non couvert(s)' : '✓ tout est couvert');
     h += tile('Heures planifiées', planned ? nb(st.hrs) + ' h' : '—', 'théorique ' + nb(st.theo) + ' h · solde ' + fmtH(st.hrs - st.theo), 'Total de l’équipe hors vacataire : heures du mois et temps théorique');
     h += tile('Cumul d’heures fin de mois', fmtH(cumTot), cumMax ? 'de ' + fmtH(cumMin.v) + ' (' + esc(dname(cumMin.s)) + ') à ' + fmtH(cumMax.v) + ' (' + esc(dname(cumMax.s)) + ')' : '', 'Somme des cumuls TTE de l’équipe (hors vacataire) à la fin du mois : heures supplémentaires à récupérer');
-    h += tile('Vacataire', nb(st.hVac) + ' h', st.pVac + ' poste(s) de 12 h', 'Recours à la vacataire, à limiter : coût élevé', st.pVac ? 'warn' : 'ok', st.pVac ? '' : '✓ pas de recours');
+    var vacs = staff().filter(function (s) { return s.vacataire; }), an = vacAnnee(state.y), env = vacs.reduce(function (a, s) { return a + (+s.heuresAn || 0); }, 0), hAn = vacs.reduce(function (a, s) { return a + (an[s.id] || 0); }, 0);
+    h += tile('Vacataire', nb(st.hVac) + ' h', st.pVac + ' poste(s) de 12 h' + (vacs.length ? ' · ' + state.y + ' : ' + nb(hAn) + ' h' + (env ? ' sur ' + nb(env) + ' h' : '') : ''), 'Pour les manques et pour éviter les heures supplémentaires des autres. Année : heures de tous les mois planifiés de ' + state.y + (env ? ', sur l’enveloppe annuelle' : ''), env && hAn > env ? 'err' : st.pVac ? 'warn' : 'ok', env && hAn > env ? '✕ enveloppe dépassée' : st.pVac ? '' : '✓ pas de recours');
+    if (ev.people.some(function (p) { return p.cycle; })) h += tile('Écarts au cycle', String(ev.ecarts), 'postes déplacés, enlevés ou ajoutés', 'Par rapport au cycle du prévisionnel, hors congés, demandes et cases fixées : ' + ev.people.filter(function (p) { return p.ecarts; }).map(function (p) { return dname(person(p.id) || { id: p.id }) + ' ' + p.ecarts; }).join(', '));
     h += tile('Renforts entre unités', String(st.nRenf), renfTxt || 'aucun', 'Postes tenus par une personne hors de son unité');
     h += tile('Absences', nb(st.abs.CA) + ' j de CA', 'formation ' + st.abs.FC + ' j · repos souhaités ' + st.abs.RsA, 'Jours posés dans le mois');
     h += tile('Contrôles', String(st.alertes), st.prefs + ' préférence(s) non respectée(s)', 'Alertes réglementaires sur les lignes des personnes', st.alertes ? 'err' : 'ok', st.alertes ? '✕ alerte(s) réglementaire(s)' : '✓ règles respectées');
@@ -883,6 +941,18 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
     h += '</div>' + suiviMois();
     z.innerHTML = h;
   }
+  /* Heures de la vacataire (et de toute personne) sur les mois planifiés d'une année, recalculées après chaque écriture. */
+  var memoVac = {};
+  function vacAnnee(y) {
+    if (memoVac.sig === lsGen && memoVac.y === y) return memoVac.v;
+    var all = plansLus(), v = {};
+    Object.keys(all).filter(function (k) { return +k.slice(0, 4) === y; }).forEach(function (k) {
+      var pl = all[k]; if (!pl || !pl.cells) return;
+      P.evaluate({ staff: staff().filter(function (s) { return s.vacataire; }), units: units(), rules: state.team.rules, year: y, month: +k.slice(5, 7), plan: pl, holidays: pl.holidays, cells: pl.cells })
+        .people.forEach(function (p) { v[p.id] = (v[p.id] || 0) + p.hours; });
+    });
+    memoVac = { sig: lsGen, y: y, v: v }; return v;
+  }
   /* Suivi sur plusieurs mois : un ligne par mois planifié (12 derniers au plus). */
   function suiviMois() {
     var all = plansLus(), ks = Object.keys(all).filter(function (k) { return Object.keys((all[k] || {}).cells || {}).some(function (sid) { return Object.keys(all[k].cells[sid]).length; }); }).sort().slice(-12);
@@ -890,7 +960,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
     var rows = ks.map(function (k) {
       var pl = all[k], pk = shiftKey(k, -1), pp = all[pk], y = +k.slice(0, 4), m = +k.slice(5, 7);
       var prev = pp && pp.cells ? { year: +pk.slice(0, 4), month: +pk.slice(5, 7), holidays: pp.holidays || [], cells: pp.cells } : null;
-      var ev = P.evaluate({ staff: staff(), units: units(), rules: state.team.rules, year: y, month: m, plan: pl, holidays: pl.holidays, cells: pl.cells, prev: prev });
+      var ev = P.evaluate({ staff: staff(), units: units(), rules: state.team.rules, cycles: state.team.cycles, cyclesDepuis: state.team.cyclesDepuis, year: y, month: m, plan: pl, holidays: pl.holidays, cells: pl.cells, prev: prev });
       var st = statsMois(ev, pl.cells), next = shiftKey(k, 1);
       var cum = staff().filter(function (s) { return !s.vacataire && P.groupOf(s) !== 'cadre'; }).reduce(function (a, s) { return a + carryAt(s, next); }, 0);
       return { k: k, st: st, cum: cum };
@@ -936,7 +1006,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
       num('r-maxSuite', 'Jours travaillés d’affilée au plus', R.maxSuite) + num('r-maxNuitsSuite', 'Nuits d’affilée au plus', R.maxNuitsSuite) +
       num('r-reposApresNuit', 'Jours de repos après des nuits', R.reposApresNuit) + num('r-rattrapageMax', 'Rattrapage du cumul par mois (h)', R.rattrapageMax) +
       oui('r-weEntier', 'Week-ends non coupés (samedi et dimanche ensemble)', R.weEntier) + oui('r-weUnSurDeux', 'Au plus un week-end sur deux (nuit du vendredi comprise)', R.weUnSurDeux) + '</div>' +
-      '<p class="note">Toujours vérifiées : repos de veille après une nuit, 12 h de repos entre deux postes, 48 h sur 7 jours glissants (heures après minuit comptées le lendemain), un repos de 36 h par semaine, 4 repos sur 2 semaines dont 2 consécutifs avec un dimanche. Le rattrapage rapproche chaque cumul de son « solde visé » (0 par défaut) de quelques heures par mois.</p>';
+      '<p class="note">Toujours vérifiées : repos de veille puis un repos après des nuits, 12 h de repos entre deux postes, 48 h sur 7 jours glissants (la nuit y compte 12 h), au plus 2 postes d’affilée (formation et prêt compris), un repos de 36 h par semaine, 4 repos sur 2 semaines dont 2 consécutifs avec un dimanche. Week-end : la nuit du vendredi seule, ou samedi et dimanche du même poste ; jamais entre deux semaines de congés ; un week-end ajouté de suite est signalé. Le rattrapage rapproche chaque cumul de son « solde visé » (0 par défaut) de quelques heures par mois.</p>';
     h += '<h3>Jours fériés — ' + MONTHS[state.m - 1] + ' ' + state.y + '</h3><div class="hol-days">' + info.days.map(function (d) { return '<button type="button" data-hol="' + d.d + '" class="' + (d.we ? 'we' : '') + '" aria-pressed="' + d.hol + '">' + d.d + '</button>'; }).join('') + '</div><div><button class="btn" id="holReset">Rétablir les jours fériés (France)</button></div>';
     h += '<h3>Sauvegarde</h3><div class="toolbar"><button class="btn" id="exportJson">Exporter les données (JSON)</button><label class="btn" for="importFile">Importer une sauvegarde…</label><input type="file" id="importFile" accept=".json,application/json" hidden><button class="btn" id="resetEx">Recharger l’exemple</button></div>';
     el.innerHTML = h;
@@ -948,6 +1018,8 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
     if ((s.polyvalence || []).length) chips += '<span class="wchip">Polyvalente : ' + s.polyvalence.map(unitName).map(esc).join(', ') + '</span>';
     if (s.nuits && s.nuits !== 'normal') chips += '<span class="wchip">' + { non: 'Pas de nuit', moins: 'Moins de nuits', plus: 'Plus de nuits' }[s.nuits] + '</span>';
     if (s.trameFixe) chips += '<span class="wchip">Trame fixe</span>'; if (s.vacataire) chips += '<span class="wchip">Vacataire</span>';
+    var cyT = s.cycle && (state.team.cycles || {})[s.cycle];
+    if (cyT) chips += '<span class="wchip">Cycle : ' + esc(cyT.nom || s.cycle) + '</span>';
     var h = '<div class="wcard" data-sid="' + sid + '"><button type="button" class="wcard-head" id="h-' + sid + '" data-open aria-expanded="' + open + '"><strong>' + esc(dname(s)) + '</strong>' + chips + '<span class="chev">' + (open ? '▲' : '▼') + '</span></button>';
     if (!open) return h + '</div>';
     var id = function (f) { return 'f-' + sid + '-' + f; };
@@ -966,6 +1038,15 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
         sel('pasDeuxPostes', 'Postes d’affilée', s.pasDeuxPostes || '', [['', 'Sans restriction'], ['jour', 'Pas 2 jours (J) d’affilée'], ['horsWE', 'Pas 2 postes d’affilée hors week-end']]) +
         sel('maxWE', 'Week-ends par mois au plus', s.maxWE == null ? '' : s.maxWE, [['', 'Sans limite'], ['0', '0'], ['1', '1'], ['2', '2'], ['3', '3']]) +
         txt('weRef', 'Alternance des week-ends : un samedi travaillable', s.weRef, 'AAAA-MM-JJ') + chk('weekendsTous', 'Travaille un week-end sur deux (samedi et dimanche de jour)', s.weekendsTous) + (s.weekendsTous ? txt('weTravailRef', 'Un samedi de week-end travaillé (sinon : suite du mois précédent)', s.weTravailRef, 'AAAA-MM-JJ') : '') + '</div>';
+      var cyc = state.team.cycles || {}, cyIds = Object.keys(cyc);
+      if (cyIds.length || s.cycle) {
+        var cyRef = s.cycle && cyc[s.cycle], semNb = cyRef ? cyRef.semaines.length : 12;
+        h += '<h4>Cycle du prévisionnel</h4><div class="fgrid">' + sel('cycle', 'Roulement', s.cycle || '', [['', 'Aucun']].concat(cyIds.map(function (k) { return [k, cyc[k].nom || k]; }))) +
+          (s.cycle ? sel('cycleSem', 'N° de semaine du cycle', s.cycleSem || 1, Array.apply(null, { length: semNb }).map(function (_, i) { return [String(i + 1), 'Semaine ' + (i + 1)]; })) +
+            txt('cycleDate', 'pendant la semaine du', s.cycleDate, 'AAAA-MM-JJ') : '') + '</div>' +
+          '<div class="note">Comme dans le fichier « Affectation des roulements » : le n° de semaine à une date (par exemple semaine 4 au 2028-01-01). Le cycle se déroule ensuite sans interruption, dans les deux sens' + (state.team.cyclesDepuis ? ', à partir du ' + esc(state.team.cyclesDepuis.split('-').reverse().join('/')) : '') + '. Le générateur suit le cycle ; les cases B100 deviennent jour, nuit ou repos selon les manques et les heures.</div>';
+      }
+      if (s.vacataire) h += '<h4>Vacataire</h4><div class="fgrid">' + txt('maxPostes', 'Postes par mois au plus', s.maxPostes, 'ex. 9') + txt('heuresAn', 'Heures par an (enveloppe)', s.heuresAn, 'ex. 1000') + '</div>';
       h += '<h4>Jours de la semaine</h4><div class="note">Jours travaillés (vide = tous) :</div><div class="days7">' + WEEK.map(function (w) { return '<button type="button" data-ja="' + w + '" aria-pressed="' + ((s.joursAutorises || []).indexOf(w) >= 0) + '">' + DOW2[w] + '</button>'; }).join('') + '</div>';
       h += '<div class="note">Pas de journée (J ou 7 h) ces jours-là :</div><div class="days7 excl">' + WEEK.map(function (w) { var x = (s.desirs || {})[w] || []; return '<button type="button" data-nj="' + w + '" aria-pressed="' + (x.indexOf('J') >= 0) + '">' + DOW2[w] + '</button>'; }).join('') + '</div>';
       h += '<div class="note">Pas de nuit ces jours-là :</div><div class="days7 excl">' + WEEK.map(function (w) { var x = (s.desirs || {})[w] || []; return '<button type="button" data-nn="' + w + '" aria-pressed="' + (x.indexOf('N') >= 0) + '">' + DOW2[w] + '</button>'; }).join('') + '</div>';
@@ -1000,8 +1081,9 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
     else if (t.dataset.f === 'mpjN') { var k = Object.keys(s.maxParJour || {})[0]; if (k) s.maxParJour[k] = +t.value; }
     else if (t.dataset.f) {
       var f = t.dataset.f, val = t.type === 'checkbox' ? t.checked : t.value;
-      if (['taux', 'soldeInitial', 'soldeVise', 'reposApresNuit', 'maxWE'].indexOf(f) >= 0) { val = num(val); if (isNaN(val)) { toast('Nombre attendu'); return; } }
-      if ((f === 'weRef' || f === 'weTravailRef') && val && !/^\d{4}-\d{2}-\d{2}$/.test(val)) { toast('Format attendu : 2027-01-09'); return; }
+      if (['taux', 'soldeInitial', 'soldeVise', 'reposApresNuit', 'maxWE', 'cycleSem', 'maxPostes', 'heuresAn'].indexOf(f) >= 0) { val = num(val); if (isNaN(val)) { toast('Nombre attendu'); return; } }
+      if ((f === 'weRef' || f === 'weTravailRef' || f === 'cycleDate') && val && !/^\d{4}-\d{2}-\d{2}$/.test(val)) { toast('Format attendu : 2027-01-09'); return; }
+      if (f === 'cycle' && val && !s.cycleDate) { s.cycleDate = state.y + '-' + String(state.m).padStart(2, '0') + '-01'; s.cycleSem = 1; }
       if (val === null || val === '' || val === false) delete s[f]; else s[f] = typeof val === 'string' ? val.trim() : val;
     } else return;
     save(); render();
@@ -1105,7 +1187,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
   }
   theme(document.documentElement.getAttribute('data-theme'));
   $('theme').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var t = b.getAttribute('data-th'); theme(t); try { if (t === 'auto') localStorage.removeItem('planning-ml-theme'); else localStorage.setItem('planning-ml-theme', t); } catch (x) { } };
-  $('genBtn').onclick = generate; $('undoBtn').onclick = undo; $('clearBtn').onclick = clearGenerated;
+  $('genBtn').onclick = generate; $('yearBtn').onclick = genererAnnee; $('undoBtn').onclick = undo; $('clearBtn').onclick = clearGenerated;
   $('printBtn').onclick = function () { window.print(); };
   $('exportBtn').onclick = exportCsv;
   $('copyCsv').onclick = function () { var t = $('csvText'); try { navigator.clipboard.writeText(t.value).then(function () { toast('Copié'); }); } catch (e) { t.select(); } };

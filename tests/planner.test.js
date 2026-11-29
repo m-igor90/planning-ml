@@ -4,7 +4,7 @@ const P = require('../planner.js');
 const ex = require('../exemple.json');
 
 const team = ex.team, plan = ex.plans['2027-01'];
-const base = { staff: team.staff, units: team.units, rules: team.rules, year: 2027, month: 1, plan, holidays: plan.holidays };
+const base = { staff: team.staff, units: team.units, rules: team.rules, cycles: team.cycles, cyclesDepuis: team.cyclesDepuis, year: 2027, month: 1, plan, holidays: plan.holidays };
 const carry = Object.fromEntries(team.staff.map(s => [s.id, s.soldeInitial || 0]));
 const mini = [
   { id: 'a', qualif: 'PDE', unite: 'U', taux: 100 }, { id: 'b', qualif: 'PDE', unite: 'U', taux: 100 }
@@ -107,14 +107,62 @@ test('nature des repos : 2 RH par semaine dont le dimanche, Rtp des temps partie
 test('week-ends : au plus un sur deux (nuit du vendredi comprise), jamais coupés', () => {
   const st = [{ id: 'a', qualif: 'PDE', unite: 'U', taux: 100 }];
   const t = c => errs(ev({ a: c }, st), 'a').join(' | ');
-  assert.match(t({ 9: 'J', 10: 'J', 15: 'N', 16: 'RPV' }), /Deux week-ends de suite/, 'nuit du vendredi = week-end');
+  const tout = c => ev({ a: c }, st).issues.filter(i => i.sid === 'a').map(i => i.lvl + ' ' + i.txt).join(' | ');
+  // week-end ajouté sous la forme d'une nuit du vendredi seule : alerte légère ; samedi + dimanche : alerte forte
+  assert.match(tout({ 9: 'J', 10: 'J', 15: 'N', 16: 'RPV' }), /warn Deux week-ends de suite \(week-end ajouté/, 'nuit du vendredi = week-end');
+  assert.match(t({ 9: 'J', 10: 'J', 16: 'J', 17: 'J' }), /Deux week-ends de suite travaillés/);
   assert.match(t({ 9: 'J' }), /Week-end coupé/);
-  assert.doesNotMatch(t({ 8: 'N', 9: 'N', 10: 'RPV' }), /coupé/, 'nuits du vendredi et du samedi');
+  assert.match(t({ 8: 'N', 9: 'N', 10: 'RPV' }), /nuit du vendredi se fait seule/, 'nuits du vendredi et du samedi : interdit');
+  assert.match(t({ 9: 'J', 10: 'N' }), /même poste/, 'samedi de jour, dimanche de nuit : interdit');
+  assert.doesNotMatch(t({ 9: 'N', 10: 'N', 11: 'RPV' }), /week-end/i, 'samedi et dimanche de nuit');
+  assert.doesNotMatch(t({ 7: 'N', 8: 'N', 9: 'RPV' }), /week-end/i, 'nuits du jeudi et du vendredi');
   assert.doesNotMatch(t({ 15: 'N', 16: 'RPV' }), /coupé|de suite/, 'nuit du vendredi seule');
   assert.strictEqual(t({ 2: 'J', 3: 'J', 16: 'N', 17: 'N', 30: 'J', 31: 'J' }).match(/week-end/gi), null);
-  // janvier de l'exemple : personne d'autre que So (trame fixe) ne travaille deux week-ends de suite
+  // janvier de l'exemple : pas de week-end de suite sur samedi + dimanche, pas d'alerte sur la trame fixe de So
   const res = P.generate({ ...base, cells: plan.cells, carry, seed: 3 });
   const e = P.evaluate({ ...base, cells: res.cells, carry });
-  assert.deepStrictEqual(e.issues.filter(i => /de suite/.test(i.txt) && i.sid !== 'So').map(i => i.sid + ' ' + i.d), []);
+  assert.deepStrictEqual(e.issues.filter(i => /de suite travaillés|coupé|même poste|se fait seule/.test(i.txt)).map(i => i.sid + ' ' + i.d + ' ' + i.txt), []);
+  assert.ok(!e.issues.some(i => i.sid === 'So'), 'trame fixe de So sans alerte');
   assert.ok(e.missing <= 6, e.missing + ' postes non couverts');
+});
+
+test('cycles : semaine du cycle au 1er janvier 2028, déroulée en arrière jusqu’à janvier 2027', () => {
+  const o = { cycles: team.cycles, cyclesDepuis: team.cyclesDepuis }, sid = id => team.staff.find(s => s.id === id);
+  const jour = (id, d) => P.cyclePrevu(sid(id), o, P.absDay(2027, 1, d));
+  assert.strictEqual(jour('Mar', 3), null, 'avant le 4 janvier : desiderata des fêtes, pas de cycle');
+  // les trames fixes saisies pour janvier sont exactement celles du cycle
+  for (const id of ['So', 'Ely']) for (let d = 4; d <= 31; d++) {
+    const p = jour(id, d); assert.strictEqual(['J', 'N', 'RPV'].includes(p) ? p : undefined, plan.cells[id][d], id + ' le ' + d);
+  }
+  assert.deepStrictEqual([9, 10].map(d => jour('Mar', d)), ['RH', 'RH'], 'Mar : week-end des 9-10 non travaillé');
+  // Sa (sans nuit) : la nuit du vendredi 8 devient samedi et dimanche de jour ; ses autres nuits deviennent des jours
+  assert.deepStrictEqual([8, 9, 10].map(d => jour('Sa', d)), ['RC', 'J', 'J']);
+  for (let d = 4; d <= 31; d++) assert.notStrictEqual(jour('Sa', d), 'N');
+  // Ank travaille le week-end des 9-10, Is celui des 16-17 (alternance du prévisionnel)
+  assert.deepStrictEqual([9, 10, 16, 17].map(d => jour('Ank', d)), ['N', 'N', 'RH', 'RH']);
+  assert.deepStrictEqual([16, 17].map(d => jour('Is', d)), ['N', 'N']);
+});
+
+test('postes d’affilée : 2 au plus, formation et prêt compris ; jour puis nuit permis', () => {
+  const t = c => errs(ev({ a: c }), 'a').join(' | ');
+  assert.match(t({ 4: 'J', 5: 'J', 6: 'J' }), /d’affilée/);
+  assert.match(t({ 4: 'FC', 5: 'J', 6: 'J' }), /d’affilée/);
+  assert.match(t({ 4: 'Ext', 5: 'J', 6: 'N' }), /d’affilée/);
+  assert.doesNotMatch(t({ 4: 'J', 5: 'N', 6: 'RPV' }), /d’affilée/);
+});
+
+test('week-end entre deux semaines de congés : jamais travaillé ; trame et génération le respectent', () => {
+  const t = errs(ev({ a: { 4: 'CA', 5: 'CA', 6: 'CA', 7: 'CA', 8: 'CA', 9: 'J', 10: 'J', 11: 'CA' } }), 'a').join(' | ');
+  assert.match(t, /entre deux semaines de congés/);
+  assert.doesNotMatch(errs(ev({ a: { 8: 'CA', 9: 'J', 10: 'J', 12: 'CA' } }), 'a').join(), /congés/, 'lundi 11 travaillé : pas de règle');
+  const res = P.generate({ ...base, cells: plan.cells, carry, seed: 5 });
+  for (const id of ['Mar', 'Ta']) assert.ok(![9, 10].some(d => P.isWork(P.parseCell(res.cells[id][d]).c)), id + ' travaille le 9 ou le 10');
+});
+
+test('vacataire : 9 postes par mois au plus ; samedi et dimanche jamais en RC', () => {
+  const st = [{ id: 'v', qualif: 'IDE', unite: 'U', taux: 100, vacataire: true, maxPostes: 9 }];
+  const c = {}; [4, 6, 8, 12, 14, 16, 20, 22, 26, 28].forEach(d => { c[d] = 'J'; });
+  assert.match(errs(ev({ v: c }, st), 'v').join(), /10 postes dans le mois \(max 9\)/);
+  const L = P.reposLabels({ staff: mini, year: 2027, month: 1, holidays: [1], cells: { a: { 9: 'J', 10: 'J', 16: 'N', 17: 'N' } } });
+  for (const d of [2, 3, 23, 24, 30, 31]) assert.strictEqual(L.a[d], 'RH', 'le ' + d);
 });

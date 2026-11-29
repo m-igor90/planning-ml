@@ -46,7 +46,10 @@
     "prioriteHeures": true,
     "note": "Moins de nuit possible ; respecter au maximum le TTE théorique",
     "soldeInitial": 32.75,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 9,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Ro",
@@ -59,7 +62,10 @@
     "nuits": "plus",
     "note": "Plus de nuit possible en laissant 2 à 3 jours par mois",
     "soldeInitial": 64.62,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 8,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Sa",
@@ -73,9 +79,13 @@
     ],
     "nuits": "non",
     "weekendsTous": true,
-    "note": "Pas de nuit ; travaille un week-end sur deux, samedi et dimanche de jour",
+    "note": "Pas de nuit (médecine du travail) : ses nuits du cycle deviennent des jours, la nuit du vendredi devient samedi et dimanche de jour",
     "soldeInitial": -6.88,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 2,
+    "cycleDate": "2028-01-01",
+    "weTravailRef": "2027-01-09"
    },
    {
     "id": "Mar",
@@ -86,7 +96,10 @@
     "taux": 100,
     "polyvalence": [],
     "soldeInitial": 21.25,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 1,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Ca",
@@ -99,7 +112,10 @@
     "nuits": "plus",
     "note": "Nuit supplémentaire OK",
     "soldeInitial": 44.27,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 10,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Do",
@@ -112,9 +128,12 @@
      "KAN"
     ],
     "reposApresNuit": 3,
-    "note": "3 jours non travaillés après des nuits",
+    "note": "3 jours non travaillés après des nuits, repos de veille compris (médecine du travail)",
     "soldeInitial": 35.33,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 5,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Mae",
@@ -125,7 +144,10 @@
     "taux": 100,
     "polyvalence": [],
     "soldeInitial": 69.17,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 11,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Eme",
@@ -138,7 +160,10 @@
     "soldeVise": 65,
     "note": "Garder une marge de 65 h sup (à confirmer)",
     "soldeInitial": 73.58,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 3,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Al",
@@ -152,7 +177,10 @@
     "pasDeuxPostes": "jour",
     "note": "Nuit supplémentaire OK, pas 2 postes de jour d’affilée",
     "soldeInitial": 55.25,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 4,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Le",
@@ -167,7 +195,10 @@
     "nuits": "moins",
     "note": "Le moins de nuit possible",
     "soldeInitial": 73.4,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 12,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Na",
@@ -180,7 +211,10 @@
      "KAN"
     ],
     "soldeInitial": 77.8,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 6,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Emi",
@@ -197,7 +231,10 @@
     ],
     "note": "Travaille uniquement les mercredis et samedis-dimanches",
     "soldeInitial": 21.62,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NEO12",
+    "cycleSem": 7,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Ann",
@@ -211,9 +248,11 @@
     "nuits": "non",
     "pasDeuxPostes": "horsWE",
     "maxWE": 1,
-    "note": "Vacataire : travaille le minimum nécessaire, max 1 week-end ; pas de nuit ni 2 postes d’affilée hors week-end",
+    "note": "Vacataire : Néo seulement, pas de nuit, pas 2 postes d’affilée hors week-end, 1 week-end par mois, 9 postes par mois au plus, 1 000 h par an",
     "soldeInitial": -8.35,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "maxPostes": 9,
+    "heuresAn": 1000
    },
    {
     "id": "So",
@@ -227,9 +266,12 @@
     ],
     "agentNuit": true,
     "trameFixe": true,
-    "note": "Fixe de nuit, trame à ne pas changer",
+    "note": "Fixe de nuit, trame à ne pas changer (deux nuits du vendredi de suite en janvier : choix de l’équipe)",
     "soldeInitial": 48.17,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "NUIT8",
+    "cycleSem": 2,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Ank",
@@ -244,7 +286,10 @@
     "weRef": "2027-01-09",
     "note": "Alternance des week-ends (garde alternée)",
     "soldeInitial": 20.25,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_PDE6",
+    "cycleSem": 4,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Elo",
@@ -259,7 +304,10 @@
     },
     "note": "Pas plus de 1 jeudi par mois ; polyvalence maternité",
     "soldeInitial": 44.75,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_PDE6",
+    "cycleSem": 6,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Mat",
@@ -271,7 +319,10 @@
     "polyvalence": [],
     "note": "Polyvalence : grands enfants",
     "soldeInitial": 54.92,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_PDE6",
+    "cycleSem": 1,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Is",
@@ -286,7 +337,10 @@
     "weRef": "2027-01-16",
     "note": "Alternance des week-ends (garde alternée)",
     "soldeInitial": 44.75,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_PDE6",
+    "cycleSem": 3,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Au",
@@ -299,7 +353,10 @@
     "prioriteHeures": true,
     "note": "Respecter le temps partiel 80 % ; polyvalence USC",
     "soldeInitial": 52.17,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_PDE6",
+    "cycleSem": 2,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Ta",
@@ -311,7 +368,10 @@
     "polyvalence": [],
     "note": "Polyvalence : grands enfants",
     "soldeInitial": 37.08,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_PDE6",
+    "cycleSem": 5,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Ju",
@@ -324,7 +384,10 @@
      "NEO"
     ],
     "soldeInitial": 62.88,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_AP6",
+    "cycleSem": 1,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Ga",
@@ -335,7 +398,10 @@
     "taux": 80,
     "polyvalence": [],
     "soldeInitial": 41.08,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_AP6",
+    "cycleSem": 4,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Ely",
@@ -349,7 +415,10 @@
     "trameFixe": true,
     "note": "Fixe de nuit, ne pas modifier sa trame ; polyvalence maternité",
     "soldeInitial": -10.58,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_APN6",
+    "cycleSem": 6,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "La",
@@ -360,7 +429,10 @@
     "taux": 100,
     "polyvalence": [],
     "soldeInitial": 38.58,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_AP6",
+    "cycleSem": 3,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "As",
@@ -378,7 +450,10 @@
     },
     "note": "Pas de moyen de garde le mercredi en journée",
     "soldeInitial": 35.72,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_AP6",
+    "cycleSem": 5,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Ci",
@@ -392,7 +467,10 @@
     ],
     "note": "Respecter les demandes de congés (mandat local)",
     "soldeInitial": 56.03,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_AP6",
+    "cycleSem": 6,
+    "cycleDate": "2028-01-01"
    },
    {
     "id": "Lo",
@@ -402,11 +480,80 @@
     "unite": "KAN",
     "taux": 100,
     "polyvalence": [],
-    "note": "Auxiliaire de puériculture ; en prêt au SAU jusqu’au 3 janvier, affectée à Kang à partir du 4",
+    "note": "Auxiliaire de puériculture ; en récupération du 1er au 3 janvier, affectée à Kang depuis",
     "soldeInitial": 44.08,
-    "soldeDebut": "2027-01"
+    "soldeDebut": "2027-01",
+    "cycle": "KAN_AP6",
+    "cycleSem": 2,
+    "cycleDate": "2028-01-01"
    }
-  ]
+  ],
+  "cycles": {
+   "NEO12": {
+    "nom": "Néo IDE/PDE · 12 semaines",
+    "semaines": [
+     "J J RH RC RH N N",
+     "RPV RC N N RPV RH RH",
+     "B B B RH RC J J",
+     "RC RH RC J J RH RH",
+     "N N RPV RH N RPV RH",
+     "B B B B RC RH RH",
+     "J J RH RC RH N N",
+     "RPV RC N N RPV RH RH",
+     "RH RC J B RH J J",
+     "RH RC RH J B RH RH",
+     "N N RPV RH N RPV RH",
+     "B RC J RH J RH RH"
+    ]
+   },
+   "KAN_PDE6": {
+    "nom": "Kang IDE/PDE · 6 semaines",
+    "semaines": [
+     "J J RH RH RC N N",
+     "RPV RC N N RPV RH RH",
+     "B RH J RH RC J J",
+     "RC RC B B B RH RH",
+     "N N RPV RH N RPV RH",
+     "RC B RC J J RH RH"
+    ]
+   },
+   "KAN_AP6": {
+    "nom": "Kang AP · 6 semaines",
+    "semaines": [
+     "N N RPV RH N RPV RH",
+     "RC B RC J J RH RH",
+     "B RC J RH RH J J",
+     "RC RC N N RPV RH RH",
+     "J J RH RH RC N N",
+     "RPV RC B B B RH RH"
+    ]
+   },
+   "NUIT8": {
+    "nom": "Nuit 100 % · 8 semaines",
+    "semaines": [
+     "N N RPV RC RH N N",
+     "RPV RH N N RPV RH RH",
+     "N N RPV RH N RPV RH",
+     "RC RC N N RPV RH RH",
+     "N N RPV RC RH N N",
+     "RPV RH N N RPV RH RH",
+     "N N RPV RH N RPV RH",
+     "RC RC N N RPV RH RH"
+    ]
+   },
+   "KAN_APN6": {
+    "nom": "Kang AP de nuit · 6 semaines",
+    "semaines": [
+     "RC RC N N RPV RH RH",
+     "N N RPV RH RH N N",
+     "RPV RC N N RPV RH RH",
+     "RC RC N N RPV RH RH",
+     "N N RPV RH RH N N",
+     "RPV RC N N RPV RH RH"
+    ]
+   }
+  },
+  "cyclesDepuis": "2027-01-04"
  },
  "plans": {
   "2027-01": {
@@ -549,9 +696,9 @@
      "28": "RsA"
     },
     "Lo": {
-     "1": "Ext",
-     "2": "Ext",
-     "3": "Ext"
+     "1": "!JF",
+     "2": "!RH",
+     "3": "!RH"
     }
    },
    "theo": {

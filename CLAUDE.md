@@ -13,12 +13,17 @@ Tout en français : interface, code, commentaires, messages de commit.
   largeur des jours ajustée à l'écran (`ajusterLargeur`).
   Thème Auto / Clair / Sombre dans l'en-tête (`theme`, clé localStorage `planning-ml-theme`, propre à l'appareil).
 - `planner.js` : moteur (`window.Planner` / `module.exports`) : `generate`, `evaluate`, `candidates`
-  (« Qui peut venir ? »), `theoretical`, `holidaysDefault` (France). Construction gloutonne puis recuit simulé,
-  environ 1 s pour un mois.
-- `exemple.json` : janvier 2027 tiré des documents du service, chargé au premier lancement.
-- `tests/planner.test.js` : `node --test tests/*.test.js` (9 tests). `node tests/bench.js` : mesure du moteur sur 3 mois.
+  (« Qui peut venir ? »), `theoretical`, `holidaysDefault` (France), `cyclePrevu` (cycle du prévisionnel). Cycle posé
+  d'abord, retraits de ce qui enfreint une règle bloquante, construction gloutonne puis recuit simulé, 2 s par mois.
+  Bouton « Générer l'année » (`genererAnnee` dans `index.html`) : du mois affiché à décembre, mois après mois ;
+  « Annuler » juste après remet tous ces mois (`state.avantAnnee`).
+- `exemple.json` : janvier 2027 tiré des documents du service, chargé au premier lancement ; `team.cycles` (5 cycles,
+  codes seulement) et, par personne, `cycle`, `cycleSem`, `cycleDate`. `completerCycles()` les ajoute à une équipe
+  enregistrée avant la V1.8.0.
+- `tests/planner.test.js` : `node --test tests/*.test.js` (13 tests). `node tests/bench.js [graines] [v|-] [mois]` : mesure du moteur
+  (3 mois par défaut, 12 = l'année).
 - Clé localStorage `planning-ml-v1` (distincte de `planning-test`, même origine GitHub Pages).
-- Version affichée dans l'en-tête (`Démo · V1.7.1`) et `?v=ml-1.7.1` sur `planner.js` : les augmenter ensemble.
+- Version affichée dans l'en-tête (`Démo · V1.8.0`) et `?v=ml-1.8.0` sur `planner.js` : les augmenter ensemble.
 
 ## Service modélisé
 
@@ -29,8 +34,17 @@ Tout en français : interface, code, commentaires, messages de commit.
   RPV, JF, Ext (en prêt dans un autre service, 0 h ici, compte comme travaillé pour les règles). `J@KAN` = renfort
   dans une autre unité. B (B100 du prévisionnel) n'est plus généré : c'est une case provisoire, à transformer en J, N
   ou repos (gardé pour les anciennes données, 7 h × taux).
-- Nature des repos (`reposLabels`, calculée à l'affichage, jamais enregistrée) : 2 RH par semaine lundi-dimanche
-  (dimanche puis samedi d'abord, jamais le lendemain d'une nuit), Rtp = (100 − taux) % des jours ouvrés du mois,
+- Cycles du prévisionnel (roulements validés, V1.8.0) : NEO12 (12 IDE/PDE de Néo), KAN_PDE6 et KAN_AP6 (6 agents
+  chacun), NUIT8 (So), KAN_APN6 (Ely). Une personne par semaine de cycle : 2 J + 2 N à Néo, 1 J + 1 N par fonction à
+  Kang. Semaine de cycle = `cycleSem` pendant la semaine qui contient `cycleDate` (fichiers « Affectation des
+  roulements » au 1er janvier 2028), déroulé sans interruption ; pas de cycle avant `team.cyclesDepuis` (2027-01-04,
+  avant : desiderata des fêtes). Vérifié : So et Ely retombent jour pour jour sur leur trame de janvier. Cycles faits
+  pour des temps pleins : les temps partiels perdent d'abord les B100 (Rtp). B100 = case souple (J, N ou repos).
+  Coûts : poste prévu non tenu 250, poste sur un repos prévu 400, B100 libre. Sa (sans nuit) : nuit du vendredi →
+  samedi + dimanche de jour, autres nuits → jours. Trame fixe avec cycle : les jours non saisis suivent le cycle.
+- Nature des repos (`reposLabels`, calculée à l'affichage, jamais enregistrée) : samedi et dimanche libres = RH
+  (jamais RC), 2 RH par semaine lundi-dimanche (ceux du cycle d'abord, puis dimanche et samedi, jamais le lendemain
+  d'une nuit), Rtp = (100 − taux) % des jours ouvrés du mois, en semaine, d'abord sur les B100 du cycle,
   JF = férié non travaillé, RC = le reste ; codes posés à la main gardés et comptés ; rien pour la vacataire.
   Préfixe `!` = case fixée. CA, FC, RsA, Rtp, JF et les lignes « trame fixe » ne sont jamais modifiés, sauf une trame
   fixe sans aucune case dans le mois : `plan.trameAuto[id]`, ligne générée et signalée « à vérifier » (bouton « Garder
@@ -38,16 +52,20 @@ Tout en français : interface, code, commentaires, messages de commit.
 - Règles (documents « Réglementation planning ») : repos de veille après une nuit puis repos, 12 h entre deux
   postes, 48 h sur 7 jours glissants (heures après minuit sur le lendemain ; la nuit y compte 12 h effectives,
   `hNuit48`, les 50 min étant une compensation comptée dans les heures du mois), 36 h de repos par semaine, 4 repos
-  sur 2 semaines dont 2 consécutifs avec un dimanche. Renfort entre unités préféré aux heures supplémentaires.
-- Week-ends (règle ajoutée le 27 novembre 2026, désactivables dans « Règles » : `weEntier`, `weUnSurDeux`) : week-end =
-  nuit du vendredi + samedi + dimanche. Au plus un sur deux travaillé (bloquant, à cheval sur deux mois compris) ;
-  jamais coupé : samedi et dimanche ensemble, sauf nuits du vendredi et du samedi ; la nuit du vendredi seule est un
-  week-end entier (alerte, pénalité 4000, non bloquante pendant la recherche). Construction : le dimanche est donné
-  avec le samedi quand c'est possible ; le recuit échange aussi des week-ends entiers entre collègues.
+  sur 2 semaines dont 2 consécutifs avec un dimanche, au plus 2 postes d'affilée (`maxSuite`, `maxSuite12` = 2 ; FC et
+  Ext comptent). Renfort entre unités, puis vacataire, puis heures supplémentaires (coût 40 par heure au-delà de la
+  cible en plus de l'écart au carré).
+- Week-ends (27 et 29 novembre 2026, désactivables dans « Règles » : `weEntier`, `weUnSurDeux`) : week-end = nuit du
+  vendredi + samedi + dimanche. Formes permises : nuit du vendredi seule (nuit du jeudi permise), ou samedi + dimanche
+  du même poste ; autre forme = alerte, coût 6000 (plus qu'un poste vide, 5000 : « jamais de week-end coupé »).
+  Deux de suite : nuit du vendredi seule ajoutée = alerte légère (`warn`, 3000), sinon alerte forte (9000) ; trames
+  fixes non contrôlées. Week-end entre deux semaines de CA (vendredi et lundi) : bloquant. Le recuit change aussi la
+  forme d'un week-end et échange des week-ends entiers entre collègues.
 - Temps théorique : 7 h par jour ouvré au prorata du taux (agent de nuit : 32h30/35), surchargeable par mois.
 - Équilibre des heures : cible = théorique corrigé du cumul TTE (rattrapage 24 h par mois au plus) vers le
   « solde visé » de la personne.
-- Vacataire : coût élevé par heure, utilisée le moins possible.
+- Vacataire : 50 par heure (moins qu'une heure sup d'une autre), `maxPostes` (9) bloquant, `heuresAn` (1 000) suivi
+  dans les indicateurs (heures de l'année sur les mois planifiés).
 - « Tous les week-ends travaillés » (`weekendsTous`, Sa) = un week-end sur deux, samedi et dimanche de jour. Week-end
   de référence : `weTravailRef` de la fiche, sinon dernier week-end travaillé du mois précédent, sinon la parité qui
   heurte le moins les congés posés ; ces week-ends sont posés avant la construction gloutonne.
@@ -64,15 +82,15 @@ Tout en français : interface, code, commentaires, messages de commit.
 ## Résultat de référence (janvier 2027)
 
 Prévisionnel du service : 14 postes non couverts, 41 alertes, écart moyen à la cible 39 h.
-Généré (V1.7.0, règles de week-end actives) : 2 à 5 postes non couverts, presque tous des nuits de week-end (AP et
-IDE de Kang surtout), 1 alerte (trame de So : nuits des vendredis 1er et 8, deux week-ends de suite), écart moyen 20 h.
-Sans les règles de week-end : 0 poste non couvert, 0 alerte (V1.6.0). Avec un calcul 5 fois plus long : 2 à 3 postes
-non couverts : le reste est structurel (3 AP par week-end, 6 AP hors trame, un week-end sur deux).
-Enchaînement janvier → mars (`node tests/bench.js`, 6 graines, V1.7.0, 120 000 itérations, 2 s par mois) : non couverts
-4 / 0,5 / 0,7, alertes 1,3 / 1,7 / 1,5, écart moyen à la cible 19, 4 et 6 h, dispersion des cumuls 20, 19 et 16 h.
-V1.6.0 (sans règles de week-end) : 0 poste non couvert, 0 alerte, écart 21, 4 et 6 h. L'écart de mars passe de
-2,4 h (V1.4.0) à 6 h car il n'y a plus de B pour compléter les heures : le manque devient du repos (RC, Rtp).
-Avant V1.4.0 : So et Ely (trames fixes de nuit) restaient à 0 h dès février, d'où nuits non couvertes et cumuls qui divergeaient.
+V1.8.0 (cycles, `node tests/bench.js`, 6 graines, 120 000 itérations, 1,8 s par mois), janvier → mars : non couverts
+0,8 / 0 / 0,2, alertes 0 / 0 / 0, écart moyen à la cible 17, 7 et 12 h, dispersion des cumuls (hors vacataire et
+trames fixes) 20, 20 et 15 h, écarts au cycle 73 / 49 / 42, vacataire 104 / 14 / 0 h.
+Année 2027 (`node tests/bench.js 2 - 12`) : 3 postes non couverts sur l'année (janvier, mars, mai), alertes 0 sauf
+une en juin, dispersion des cumuls stable entre 14 et 20 h ; cumul de So +245 h et d'Ely +432 h en fin d'année
+(trames fixes, question 1). Écarts au cycle : surtout Al (pas 2 J d'affilée), Emi (mercredi et week-ends), Do.
+Plannings de la V1.7 contrôlés avec les règles de la V1.8.0 : 33 à 65 alertes par mois (dont 26 à 44 fois plus de
+2 postes d'affilée), 277 à 327 écarts au cycle.
+Avant (V1.7.0, sans cycles) : non couverts 4 / 0,5 / 0,7, alertes 1,3 / 1,7 / 1,5, écart 19, 4 et 6 h.
 
 ## Réponses de la responsable (27 novembre 2026)
 
@@ -90,41 +108,29 @@ Avant V1.4.0 : So et Ely (trames fixes de nuit) restaient à 0 h dès février, 
 - Règle ajoutée : ne pas couper les week-ends et au plus un week-end sur deux travaillé ; la nuit du vendredi compte
   comme week-end.
 
-## Réponses de la responsable (29 novembre 2026) : règles à coder, en attente de la trame annuelle
+## Réponses de la responsable (29 novembre 2026), codées en V1.8.0
 
-But (29 novembre) : un générateur pour toute l'année, pas seulement janvier : dérouler la trame annuelle mois après
-mois, enchaîner les compteurs (cumul, alternance des week-ends, heures annuelles de la vacataire), mesurer sur 12 mois.
-Ne pas coder avant d'avoir reçu la trame prévisionnelle annuelle (cycle des week-ends et horaires prévus, validé par
-les syndicats, à dérouler sur l'année) : la génération devra coller au mieux à cette trame.
+- Règles incontournables : 48 h sur 7 jours, RPV puis récup après les nuits, au plus 2 postes d'affilée (FC et Ext
+  compris), un week-end sur deux. Heures sup acceptées mais à limiter, jamais pour la vacataire.
+- Ordre pour combler un manque : renfort Néo ↔ Kang, vacataire (9 postes par mois, 1 000 h par an), heures sup.
+- Week-end : nuit du vendredi seule (nuit du jeudi permise), ou samedi + dimanche de même poste. Week-end ajouté :
+  de préférence une nuit du vendredi seule, à quelqu'un dont ce n'est pas le week-end (deux de suite acceptés).
+  Week-end entre deux semaines de CA : non travaillé. RC jamais le samedi ni le dimanche (RH).
+- Sa : jamais de nuit (médecine du travail) ; Do : 3 jours après des nuits, RPV compris ; trames de So et Ely à
+  respecter telles quelles (les deux vendredis de suite de So sont un choix de l'équipe). Lo du 1er au 3 janvier :
+  en récupération (et non en prêt). Rattrapage 24 h par mois, inchangé ; Eme garde 65 h. Agents de nuit jamais de
+  jour sur un planning généré. Pas de compensation de férié. Arrêts maladie, 4e équipe, impression, sécurité : plus
+  tard. Congés de l'année pas encore validés : l'année générée est provisoire.
+- Agents absents de l'application (fichiers d'affectation) : remplaçantes d'autres secteurs, hors roulement.
 
-- Règles incontournables : 48 h sur 7 jours glissants ; après des nuits RPV puis une récup avant de retravailler ; au
-  plus 2 postes d'affilée (2 J, 2 N ou J puis N ; FC et Ext comptent comme postes), au moins 1 repos ensuite ; un
-  week-end sur deux. Heures sup acceptées mais à limiter (jamais pour la vacataire).
-- Pour combler un manque : renfort Néo ↔ Kang, puis vacataire, puis heures sup.
-- Week-end : la nuit du vendredi seule (compte comme week-end travaillé ; nuit du jeudi + vendredi permise, pas
-  vendredi + samedi), ou samedi + dimanche de même nature (2 J ou 2 N). Samedi J + dimanche N interdit.
-- Cycle des week-ends : chaque agent travaille les week-ends de semaine paire ou impaire (trame annuelle), à partir
-  du 9-10 janvier 2027 (avant : desiderata des fêtes). Week-end ajouté hors cycle quand il manque du monde : de
-  préférence une nuit du vendredi seule, à quelqu'un dont ce n'est pas le week-end (deux week-ends de suite acceptés,
-  souvent inévitables). Manque samedi + dimanche de nuit : la personne prévue la nuit du vendredi passe en samedi +
-  dimanche de nuit ; celle prévue en nuit passe en jour s'il manque le jour.
-- Week-end entouré de CA (CA le vendredi et le lundi) : non travaillé, compte comme non travaillé ; reporté avant ou
-  après selon les manques. Cas de janvier : Mar et Ta (CA 4-8 et 11), le générateur les faisait travailler les 9-10.
-- Repos : samedi/dimanche non travaillé = RH (jamais RC) ; lendemain de nuit = RPV ; Rtp (temps partiel) ; JF ; RC
-  pour le reste en semaine. RsA restent affichés (comptés).
-- Do : 3 jours non travaillés après des nuits, RPV compris (médecine du travail, déjà codé). Sa : jamais de nuit
-  (médecine du travail), week-ends de jour, un sur deux, premier les 9-10 janvier (`weTravailRef`).
-- Vacataire (Ann) : Néo seulement, jamais de nuit, jamais 2 postes d'affilée sauf samedi + dimanche, 1 week-end par
-  mois, 9 postes par mois au plus, 1 000 h par an ; sert aux manques et à éviter les heures sup des autres. À ajouter :
-  plafond de 9 postes et indicateur des heures cumulées sur l'année (sur 1 000 h).
-- Trames fixes de nuit (So, Ely) : à respecter telles quelles (cycle de 8 semaines, trame à venir) ; les deux
-  vendredis de suite de So sont un choix de l'équipe : pas d'alerte de week-end sur une trame fixe.
-- Lo du 1er au 3 janvier : en récup (pas de poste au SAU), à repasser de Ext en repos.
-- Rattrapage : 2 postes (24 h) par mois au plus, inchangé ; Eme garde ses heures (solde visé 65).
-- Temps théorique : 7 h par jour ouvré, férié exclu (janvier 2027 = 140 h à 100 %), inchangé. Aucune compensation de
-  férié travaillé. Agents de nuit : jamais de jour sur un planning généré. Arrêts maladie : plus tard (réduiront le
-  théorique). 4e équipe : plus tard. Impression : sans objet pour l'instant. Sécurité / RGPD : plus tard (voir
-  conversation : exemple public avec notes personnelles, à traiter quand la responsable le décidera).
+## Questions en attente pour la responsable
+
+1. So et Ely : leurs trames donnent plus d'heures que leur temps théorique d'agent de nuit (32h30 × taux, nuit à
+   12h50) : environ +20 h par mois pour So (+245 h sur 2027) et +36 h pour Ely (+430 h) ; la trame d'Ely (16 nuits en
+   6 semaines) est celle d'un temps plein. Comment se comptent les heures d'un agent de nuit ? Ely est-elle à 80 % ?
+2. Al (« pas 2 postes de jour d'affilée ») : son cycle lui donne des week-ends samedi + dimanche de jour ; la règle
+   des week-ends l'emporte-t-elle sur sa préférence ?
+3. Do perd des heures à cause de ses 3 jours après les nuits (−55 h sur 2027) : faut-il lui donner plus de jours ?
 
 ## Points ouverts
 

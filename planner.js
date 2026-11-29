@@ -16,7 +16,7 @@
      la ligne est alors générée comme les autres, et l'interface demande de la vérifier. */
   function trameActive(s, plan) { return !!s.trameFixe && !(plan && plan.trameAuto && plan.trameAuto[s.id]); }
   var DEFAULT_RULES = {
-    hJour: 12, hNuit: 12 + 50 / 60, hNuit48: 12, hB: 7, max7j: 48, maxSuite12: 3, maxSuite: 5, maxNuitsSuite: 2,
+    hJour: 12, hNuit: 12 + 50 / 60, hNuit48: 12, hB: 7, max7j: 48, maxSuite12: 2, maxSuite: 2, maxNuitsSuite: 2,
     reposApresNuit: 2, rattrapageMax: 24, weEntier: 1, weUnSurDeux: 1, iterations: 120000, restarts: 2
   };
 
@@ -58,6 +58,36 @@
     return { y: y, m: m, D: D, days: days, workingDays: wd };
   }
 
+  /* ---------- roulements (cycles du prévisionnel) ----------
+     cycles[id] = { nom, semaines: ['J J RH RC RH N N', …] } : une chaîne par semaine, du lundi au dimanche ; codes J, N,
+     RPV, RH, RC et B (B100 : case souple, transformée en J, N ou repos selon les manques et les heures).
+     Fiche : cycle (id), cycleSem = n° de semaine du cycle pendant la semaine qui contient cycleDate (fichier
+     « Affectation des roulements »). Les cycles tournent sans interruption ; avant cyclesDepuis, pas de trame. */
+  function absOf(str) { var p = String(str).split('-'); return absDay(+p[0], +p[1], +p[2]); }
+  function lundi0(abs) { return ((abs % 7) + 7) % 7; } // 0 = lundi (EPOCH est un lundi)
+  function cycleBrut(s, cycles, abs) {
+    var cy = s && s.cycle && cycles && cycles[s.cycle];
+    if (!cy || !cy.semaines || !cy.semaines.length || !s.cycleDate || !/^\d{4}-\d{2}-\d{2}$/.test(s.cycleDate)) return null;
+    var ref = absOf(s.cycleDate); ref -= lundi0(ref);
+    var L = cy.semaines.length, w = Math.floor((abs - ref) / 7), k = ((((+s.cycleSem || 1) - 1 + w) % L) + L) % L;
+    return String(cy.semaines[k]).trim().split(/\s+/)[lundi0(abs)] || null;
+  }
+  /* Poste prévu par le cycle pour cette personne, avec ses exemptions : sans nuit (Sa), la nuit du vendredi seule devient
+     samedi et dimanche de jour, les autres nuits deviennent des jours (et leur repos de veille un repos). */
+  function cyclePrevu(s, opts, abs) {
+    if (opts.cyclesDepuis && /^\d{4}-\d{2}-\d{2}$/.test(opts.cyclesDepuis) && abs < absOf(opts.cyclesDepuis)) return null;
+    var cy = opts.cycles, c = cycleBrut(s, cy, abs); if (!c) return null;
+    if (s.nuits === 'non' && !s.agentNuit) {
+      var vendSeul = function (x) { return lundi0(x) === 4 && cycleBrut(s, cy, x) === 'N' && cycleBrut(s, cy, x + 1) !== 'N'; };
+      if (vendSeul(abs)) return 'RC';
+      if (lundi0(abs) === 5 && vendSeul(abs - 1)) return 'J';
+      if (lundi0(abs) === 6 && vendSeul(abs - 2)) return 'J';
+      if (c === 'N') return 'J';
+      if (c === 'RPV') return 'RC';
+    }
+    return c;
+  }
+
   /* Temps théorique du mois : 7 h par jour ouvré au prorata du taux (32h30/35 pour un agent de nuit). */
   function theoretical(s, info, plan) {
     var o = plan && plan.theo && plan.theo[s.id];
@@ -84,15 +114,22 @@
     var cells = opts.cells || plan.cells || {}, carry = opts.carry || {};
     var units = opts.units || [];
     var people = (opts.staff || []).filter(function (s) { return groupOf(s) !== 'cadre'; }).map(function (s) {
-      var src = cells[s.id] || {}, row = [], unit = [], lock = [];
-      for (var d = 1; d <= info.D; d++) { var pc = parseCell(src[d]); row.push(pc.c); unit.push(pc.u); lock.push(trameActive(s, plan) || pc.l || GEN.indexOf(pc.c) < 0); }
+      var src = cells[s.id] || {}, row = [], unit = [], lock = [], proj = [], tr = trameActive(s, plan), duCycle = [];
+      for (var d = 1; d <= info.D; d++) {
+        var pc = parseCell(src[d]), pr = cyclePrevu(s, opts, info.days[d - 1].abs);
+        proj.push(pr); duCycle.push(null);
+        // Trame fixe avec cycle : les jours non saisis suivent le cycle (So, Ely), sans modification
+        if (tr && !pc.c && pr && (pr === 'J' || pr === 'N' || pr === 'RPV')) { duCycle[d - 1] = pr; if (pr !== 'RPV') pc = { c: pr, u: null, l: false }; }
+        row.push(pc.c); unit.push(pc.u); lock.push(tr || pc.l || GEN.indexOf(pc.c) < 0);
+      }
       var theo = theoretical(s, info, plan), cum = +carry[s.id] || 0, aim = +s.soldeVise || 0;
       var catchUp = Math.max(-R.rattrapageMax, Math.min(R.rattrapageMax, cum - aim));
       var pre = prevTail(s, opts.prev);
       var weT = s.weekendsTous ? weTravailRef(s, pre, info, src, plan) : null;
       return { s: s, g: groupOf(s), home: s.unite, poly: s.polyvalence || [], row: row, unit: unit, lock: lock, theo: theo,
         target: s.vacataire ? 0 : Math.max(0, theo - catchUp), pre: pre, all: pre.days.concat(info.days),
-        rest: +s.reposApresNuit > 0 ? +s.reposApresNuit : R.reposApresNuit, wH: s.prioriteHeures ? 6 : 2, weTravail: weT };
+        rest: +s.reposApresNuit > 0 ? +s.reposApresNuit : R.reposApresNuit, wH: s.prioriteHeures ? 6 : 2, weTravail: weT,
+        proj: proj.some(Boolean) ? proj : null, duCycle: duCycle, trame: tr };
     });
     return { R: R, info: info, units: units, people: people };
   }
@@ -189,30 +226,59 @@
       var dd = days[i]; if (!dd.we || weekParity(dd, a.weTravail) !== 0 || a.lock[i - off]) continue;
       if (full[i] !== 'J') issue('warn', i, 'Week-end à travailler de jour (un sur deux)', 900);
     }
-    // Week-ends (nuit du vendredi, samedi, dimanche) : jamais coupés, au plus un sur deux travaillé.
-    // Travaillé = nuit du vendredi, ou travail le samedi ou le dimanche. Coupé = samedi sans dimanche ou l'inverse,
-    // sauf nuits du vendredi et du samedi ; la nuit du vendredi seule (samedi de veille, dimanche libre) est entière.
-    // « Coupé » n'est pas bloquant pendant la recherche (on pose un jour à la fois) ; deux week-ends de suite le sont.
+    // Week-ends (nuit du vendredi, samedi, dimanche), réponses de la responsable du 29 novembre 2026 :
+    // - travaillé = nuit du vendredi, ou travail le samedi ou le dimanche ;
+    // - forme : la nuit du vendredi seule (samedi de veille, dimanche libre ; nuit du jeudi permise), ou samedi et
+    //   dimanche du même poste (2 jours ou 2 nuits). Forme incorrecte : non bloquante pendant la recherche, mais plus
+    //   coûteuse qu'un poste non couvert (6000 contre 5000 : « jamais de week-end coupé ») ;
+    // - au plus un sur deux. Week-end ajouté quand il manque du monde : de préférence une nuit du vendredi seule
+    //   (alerte légère), sinon alerte forte ; les trames fixes (So, Ely) ne sont pas contrôlées ;
+    // - week-end entre deux congés (CA le vendredi et le lundi) : jamais travaillé.
     var sams = [];
     for (i = 0; i < F; i++) if (days[i].dow === 6) sams.push(i);
-    var weTrav = function (x) { return (x > 0 && full[x - 1] === 'N') || work(x) || work(x + 1); };
-    var weEntier = function (x) { return work(x) === work(x + 1) || (x > 0 && full[x - 1] === 'N' && full[x] === 'N'); };
+    var nat = function (x) { return full[x] === 'N' ? 'N' : 'J'; };
+    var vendN = function (x) { return x > 0 && full[x - 1] === 'N'; };
+    var weTrav = function (x) { return vendN(x) || work(x) || work(x + 1); };
+    var vendSeul = function (x) { return vendN(x) && !work(x) && !work(x + 1); };
+    var forme = function (x) {
+      if (!weTrav(x) || x + 1 >= F) return '';
+      if (vendN(x)) return vendSeul(x) ? '' : 'Week-end : la nuit du vendredi se fait seule (pas de nuit le samedi)';
+      if (work(x) !== work(x + 1)) return 'Week-end coupé (samedi et dimanche à travailler ensemble)';
+      return nat(x) === nat(x + 1) ? '' : 'Week-end : samedi et dimanche du même poste (2 jours ou 2 nuits)';
+    };
     sams.forEach(function (x, k) {
       var dansMois = x + 1 >= off, t = weTrav(x), lieu = Math.max(x, off);
       if (dansMois && x >= off && t) we++;
       if (!dansMois) return;
-      if (+R.weEntier && t && x + 1 < F && !weEntier(x)) issue('err', lieu, 'Week-end coupé (samedi et dimanche à travailler ensemble)', 4000);
-      if (+R.weUnSurDeux && k > 0 && t && weTrav(sams[k - 1])) issue('err', lieu, 'Deux week-ends de suite travaillés (au plus un sur deux)', HARD);
+      if (x >= 1 && x + 2 < F && full[x - 1] === 'CA' && full[x + 2] === 'CA' && (work(x) || work(x + 1))) issue('err', lieu, 'Week-end entre deux semaines de congés (CA le vendredi et le lundi) : non travaillé', HARD);
+      if (a.trame) return;
+      var fm = forme(x); if (+R.weEntier && t && fm) issue('err', lieu, fm, 6000);
+      if (+R.weUnSurDeux && k > 0 && t && weTrav(sams[k - 1])) {
+        if (vendSeul(x) || vendSeul(sams[k - 1])) issue('warn', lieu, 'Deux week-ends de suite (week-end ajouté : nuit du vendredi seule)', 3000);
+        else issue('err', lieu, 'Deux week-ends de suite travaillés (au plus un sur deux)', 9000);
+      }
     });
     if (s.maxWE !== undefined && s.maxWE !== null && s.maxWE !== '' && we > +s.maxWE) issue('err', off, we + ' week-ends travaillés (max ' + s.maxWE + ')', HARD);
+    if (+s.maxPostes > 0) {
+      var np = 0; for (i = 0; i < D; i++) if (row[i] === 'J' || row[i] === 'N') np++;
+      if (np > +s.maxPostes) issue('err', off + D - 1, np + ' postes dans le mois (max ' + s.maxPostes + ')', HARD);
+    }
+    // Écarts au cycle du prévisionnel : poste prévu déplacé ou enlevé, travail sur un repos prévu (B100 : libre)
+    if (a.proj) for (i = 0; i < D; i++) {
+      var pr = a.proj[i]; if (!pr || a.lock[i]) continue;
+      if (pr === 'J' || pr === 'N') { if (row[i] !== pr) pen += 250; }
+      else if (pr !== 'B' && isWork(row[i])) pen += 400;
+    }
     // Préférences de nuits
     if (s.nuits === 'moins') pen += 70 * nights;
     if (s.nuits === 'plus') pen -= 50 * nights;
     // Heures du mois
     var hrs = 0;
     for (i = 0; i < D; i++) hrs += hoursOf(row[i], s, R);
-    if (s.vacataire) pen += 150 * hrs;
-    else { var dev = hrs - a.target; pen += a.wH * dev * dev; }
+    // Vacataire : pour les manques et pour éviter les heures supplémentaires des autres (renfort d'abord, puis
+    // vacataire, puis heures sup) ; au-delà de la cible, chaque heure coûte en plus de l'écart.
+    if (s.vacataire) pen += 50 * hrs;
+    else { var dev = hrs - a.target; pen += a.wH * dev * dev + (dev > 0 ? 40 * dev : 0); }
     // Petits confort : éviter les postes isolés, renfort plutôt que rien mais coûte un peu
     for (i = off; i < F; i++) {
       if ((full[i] === 'J' || full[i] === 'N') && !work(i - 1) && !work(i + 1) && i + 1 < F) pen += 12;
@@ -267,7 +333,7 @@
     P.forEach(function (a, p) {
       var o = cells[a.s.id];
       for (var i = 0; i < D; i++) {
-        if (a.lock[i]) continue;
+        if (a.lock[i]) { if (a.duCycle[i]) o[i + 1] = a.duCycle[i]; continue; } // trame fixe non saisie : suit le cycle
         var c = best.rows[p][i], u = best.units[p][i];
         if (isWork(c)) o[i + 1] = c + (u && u !== a.home ? '@' + u : '');
         else if (i > 0 ? best.rows[p][i - 1] === 'N' : a.pre.codes[a.pre.codes.length - 1] === 'N') o[i + 1] = 'RPV';
@@ -291,6 +357,28 @@
     function set(p, i, v) { var k = v.indexOf('@'); rows[p][i] = k >= 0 ? v.slice(0, k) : v; units[p][i] = k >= 0 ? v.slice(k + 1) : null; }
     function get(p, i) { return rows[p][i] + (units[p][i] ? '@' + units[p][i] : ''); }
     var total = pPen.reduce(function (x, y) { return x + y; }, 0) + dPen.reduce(function (x, y) { return x + y; }, 0);
+
+    // Cycle du prévisionnel posé d'abord (postes J et N prévus ; les B100 restent libres), puis, personne par personne,
+    // retrait des postes prévus qui enfreignent une règle bloquante (congé posé, exemption, jours non travaillés…).
+    P.forEach(function (a, p) {
+      if (!a.proj) return;
+      for (var i = 0; i < D; i++) if (!a.lock[i] && (a.proj[i] === 'J' || a.proj[i] === 'N')) set(p, i, a.proj[i]);
+      // Retraits essayés : un jour, ou un samedi et son dimanche ensemble (un week-end ne se défait pas à moitié)
+      var lots = [];
+      for (var j = 0; j < D; j++) if (!a.lock[j] && rows[p][j]) { lots.push([j]); if (days[j].dow === 6 && j + 1 < D && !a.lock[j + 1] && rows[p][j + 1]) lots.push([j, j + 1]); }
+      var pen = checkRow(st, a, rows[p], units[p]), garde = 0;
+      while (pen >= HARD && garde++ < D) {
+        var bl = null, bp = pen;
+        lots.forEach(function (l) {
+          if (l.some(function (x) { return !rows[p][x]; })) return;
+          var v = l.map(function (x) { return get(p, x); }); l.forEach(function (x) { set(p, x, ''); });
+          var q = checkRow(st, a, rows[p], units[p]); l.forEach(function (x, n) { set(p, x, v[n]); });
+          if (q < bp && q <= pen - HARD / 2) { bp = q; bl = l; } // seulement s'il lève une règle bloquante
+        });
+        if (!bl) break; bl.forEach(function (x) { set(p, x, ''); }); pen = bp;
+      }
+      pPen[p] = pen;
+    });
 
     // Week-ends à travailler (un sur deux) posés d'abord : le reste du planning s'organise autour
     P.forEach(function (a, p) {
@@ -344,9 +432,21 @@
     for (var it = 0; it < N; it++) {
       var T = T0 * Math.pow(T1 / T0, it / N), mv = rand(), f = free[Math.floor(rand() * free.length)], p = f[0], i = f[1], a = P[p];
       var undo = [], touchedP = {}, touchedD = {};
-      if (mv < 0.55) {
-        var dom = domain(a, i), v = dom[Math.floor(rand() * dom.length)]; if (v === get(p, i)) continue;
+      if (mv < 0.5) {
+        var dom = domain(a, i), v = dom[Math.floor(rand() * dom.length)];
+        if (a.proj && rand() < 0.3) { var pj = a.proj[i]; v = pj === 'J' || pj === 'N' ? (a.s.agentNuit && pj === 'J' ? '' : pj) : ''; } // retour au cycle
+        if (v === get(p, i)) continue;
         undo.push([p, i, get(p, i)]); set(p, i, v); touchedP[p] = 1; touchedD[i] = 1;
+      } else if (mv < 0.56) { // forme d'un week-end : rien, nuit du vendredi seule, samedi et dimanche de jour ou de nuit
+        var sa1 = i; while (sa1 < D && days[sa1].dow !== 6) sa1++; if (sa1 >= D) continue;
+        var formes = a.s.agentNuit || a.s.nuits === 'non' ? (a.s.agentNuit ? ['-', 'V', 'NN'] : ['-', 'JJ']) : ['-', 'V', 'JJ', 'NN'];
+        var fo = formes[Math.floor(rand() * formes.length)], ve = sa1 - 1, di1 = sa1 + 1 < D ? sa1 + 1 : -1;
+        var cible = {}; cible[sa1] = fo === 'JJ' ? 'J' : fo === 'NN' ? 'N' : ''; if (di1 >= 0) cible[di1] = cible[sa1];
+        if (ve >= 0 && !a.lock[ve]) cible[ve] = fo === 'V' ? 'N' : (rows[p][ve] === 'N' ? '' : get(p, ve));
+        else if (fo === 'V') continue;
+        var ks = Object.keys(cible).map(Number);
+        if (ks.some(function (x) { return a.lock[x]; }) || ks.every(function (x) { return get(p, x) === cible[x]; })) continue;
+        ks.forEach(function (x) { undo.push([p, x, get(p, x)]); set(p, x, cible[x]); touchedD[x] = 1; }); touchedP[p] = 1;
       } else if (mv < 0.62) { // échanger un week-end entier (vendredi, samedi, dimanche) avec une collègue du même groupe
         var q2 = Math.floor(rand() * P.length), b2 = P[q2]; if (q2 === p || b2.g !== a.g) continue;
         var sa = i; while (sa < D && days[sa].dow !== 6) sa++; if (sa >= D) continue;
@@ -395,8 +495,14 @@
         if (st.info.days[i].dow === 6 && (isWork(c) || (i + 1 < D && isWork(rows[p][i + 1])) || (i > 0 ? rows[p][i - 1] : a.pre.codes[a.pre.codes.length - 1]) === 'N')) we++;
       }
       if (st.info.days[0].dow === 0 && isWork(rows[p][0]) && !(a.pre.known && (isWork(a.pre.codes[a.pre.codes.length - 1]) || a.pre.codes[a.pre.codes.length - 2] === 'N'))) we++;
+      // Écarts au cycle : poste prévu non tenu ou changé, poste ajouté sur un repos prévu (hors congés, demandes, cases fixées)
+      var ecarts = 0;
+      if (a.proj && !a.trame) for (i = 0; i < D; i++) {
+        var pr = a.proj[i], cc = rows[p][i]; if (!pr || (a.lock[i] && cc && !isWork(cc))) continue;
+        if ((pr === 'J' || pr === 'N') ? cc !== pr : pr !== 'B' && isWork(cc)) ecarts++;
+      }
       return { id: a.s.id, hours: Math.round(hrs * 100) / 100, theo: a.theo, target: a.target, balance: Math.round((hrs - a.theo) * 100) / 100,
-        nights: n, jours: j, b: b, we: we, sundays: sun, renforts: renf };
+        nights: n, jours: j, b: b, we: we, sundays: sun, renforts: renf, ecarts: ecarts, cycle: !!a.proj };
     });
     var cover = [], missing = 0, excess = 0;
     for (var i = 0; i < D; i++) {
@@ -410,7 +516,8 @@
       cover.push(o);
     }
     issues.sort(function (x, y) { return x.d - y.d; });
-    return { info: st.info, people: people, cover: cover, missing: missing, excess: excess, issues: issues };
+    var ecarts = people.reduce(function (t, x) { return t + x.ecarts; }, 0);
+    return { info: st.info, people: people, cover: cover, missing: missing, excess: excess, issues: issues, ecarts: ecarts };
   }
 
   /* ---------- nature des repos ----------
@@ -419,8 +526,9 @@
      enregistré) : les codes posés à la main sont gardés et comptés.
      - RH : 2 par semaine du lundi au dimanche, de préférence le dimanche puis le samedi, et accolés à un autre repos ;
        semaine coupée par un mois non planifié : au prorata des jours connus.
-     - Rtp : temps partiel, (100 − taux) % des jours ouvrés du mois, en semaine de préférence.
-     - JF : jour férié non travaillé. RC : tous les autres jours de repos.
+     - Rtp : temps partiel, (100 − taux) % des jours ouvrés du mois, en semaine seulement, d'abord sur les B100 du cycle.
+     - JF : jour férié non travaillé. Samedi et dimanche : toujours RH, jamais RC. RC : les autres jours de repos.
+     - Avec un cycle : le RH ou le RC prévu par le cycle est repris quand le jour reste libre.
      Renvoie { id: { jour: code } } pour les jours vides du mois. Vacataire : rien. */
   function reposLabels(opts) {
     var info = monthInfo(opts.year, opts.month, opts.holidays), cells = opts.cells || {}, out = {};
@@ -436,6 +544,7 @@
       info.days.forEach(function (d) { ajoute(null, d, cells[s.id], true, true); });
       for (i = 0; i < apres; i++) { var dn = nx ? nx.info.days[i] : null; ajoute(null, dn || { d: 0, dow: (dN.dow + 1 + i) % 7, we: false, hol: false }, nx ? nx.cells[s.id] : null, !!nx, false); }
       var lab = E.map(function (e) { return e.c; });
+      var cyc = E.map(function (e) { return e.d && e.d.abs !== undefined ? cyclePrevu(s, opts, e.d.abs) : null; });
       var libre = function (x) { return E[x].connu && lab[x] === '' && !(x > 0 && lab[x - 1] === 'N') && !(x === 0 && !E[x].cur && false); };
       var repos = function (x) { return x >= 0 && x < E.length && lab[x] !== '' && !isWork(lab[x]) || (x >= 0 && x < E.length && lab[x] === ''); };
       // RH, semaine par semaine
@@ -447,7 +556,8 @@
           var best = -1, bs = -1;
           idx.forEach(function (x) {
             if (!libre(x)) return;
-            var sc = (E[x].d.dow === 0 ? 100 : E[x].d.dow === 6 ? 60 : 0) + (lab[x - 1] === 'RH' || lab[x + 1] === 'RH' ? 30 : 0) + (repos(x - 1) && repos(x + 1) ? 5 : 0) - (E[x].d.hol ? 3 : 0);
+            var sc = (E[x].d.dow === 0 ? 100 : E[x].d.dow === 6 ? 60 : 0) + (lab[x - 1] === 'RH' || lab[x + 1] === 'RH' ? 30 : 0) + (repos(x - 1) && repos(x + 1) ? 5 : 0) - (E[x].d.hol ? 3 : 0) +
+              (cyc[x] === 'RH' ? 200 : cyc[x] === 'B' ? -100 : 0);
             if (sc > bs) { bs = sc; best = x; }
           });
           if (best < 0) break; lab[best] = 'RH'; besoin--;
@@ -461,8 +571,8 @@
         while (bes > 0) {
           var b2 = -1, s2 = -1;
           for (i = off; i < off + info.D; i++) {
-            if (!libre(i)) continue;
-            var sc2 = (!E[i].d.we && !E[i].d.hol ? 50 : 0) + (repos(i - 1) || repos(i + 1) ? 10 : 0);
+            if (!libre(i) || E[i].d.we || E[i].d.hol) continue;
+            var sc2 = 50 + (cyc[i] === 'B' ? 100 : 0) + (repos(i - 1) || repos(i + 1) ? 10 : 0);
             if (sc2 > s2) { s2 = sc2; b2 = i; }
           }
           if (b2 < 0) break; lab[b2] = 'Rtp'; bes--;
@@ -473,7 +583,7 @@
       for (i = off; i < off + info.D; i++) {
         if (E[i].c !== '') continue;
         if (i > 0 && lab[i - 1] === 'N') continue; // lendemain de nuit : repos de veille
-        if (lab[i] === '') lab[i] = E[i].d.hol ? 'JF' : 'RC';
+        if (lab[i] === '') lab[i] = E[i].d.hol ? 'JF' : E[i].d.we || cyc[i] === 'RH' ? 'RH' : 'RC';
         o[E[i].d.d] = lab[i];
       }
       out[s.id] = o;
@@ -503,7 +613,7 @@
 
   var api = { POSTES: POSTES, DEFAULT_RULES: DEFAULT_RULES, rulesOf: rulesOf, parseCell: parseCell, isWork: isWork, groupOf: groupOf,
     holidaysDefault: holidaysDefault, trameActive: trameActive, monthInfo: monthInfo, theoretical: theoretical, hoursOf: hoursOf,
-    generate: generate, evaluate: evaluate, candidates: candidates, reposLabels: reposLabels };
+    generate: generate, evaluate: evaluate, candidates: candidates, reposLabels: reposLabels, cyclePrevu: cyclePrevu, absDay: absDay };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Planner = api;
 })(this);
