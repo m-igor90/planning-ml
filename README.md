@@ -62,7 +62,8 @@ générateur en fait un jour, une nuit ou un repos selon les manques et les heur
 - Couverture par unité, fonction et poste (réglable) : Néo 2 IDE/PDE de jour et de nuit ; Kang 1 IDE/PDE
   et 1 AP de jour et de nuit. Pour un manque : renfort d'une personne polyvalente, puis vacataire, puis heures
   supplémentaires.
-- Repos de veille après une nuit, puis un repos (2 jours au total, réglable par personne) ; 12 h entre deux postes ;
+- Repos de veille après une nuit (jamais un congé annuel : la nuit s'échange alors contre un jour), puis un repos
+  (2 jours au total, réglable par personne) ; 12 h entre deux postes ;
   au plus 2 postes d'affilée (2 jours, 2 nuits ou un jour puis une nuit ; formation et prêt compris).
 - 48 h au plus sur 7 jours glissants (les heures après minuit comptent pour le jour suivant ; la nuit y compte 12 h
   effectives, les 50 min de compensation restant dans les heures du mois).

@@ -166,3 +166,13 @@ test('vacataire : 9 postes par mois au plus ; samedi et dimanche jamais en RC', 
   const L = P.reposLabels({ staff: mini, year: 2027, month: 1, holidays: [1], cells: { a: { 9: 'J', 10: 'J', 16: 'N', 17: 'N' } } });
   for (const d of [2, 3, 23, 24, 30, 31]) assert.strictEqual(L.a[d], 'RH', 'le ' + d);
 });
+
+test('nuit puis congé : interdit (repos de veille obligatoire) ; la génération n’en produit pas', () => {
+  assert.match(errs(ev({ a: { 3: 'N', 4: 'CA' } }), 'a').join(), /Congé le lendemain d’une nuit/);
+  assert.doesNotMatch(errs(ev({ a: { 2: 'N', 3: 'RPV', 4: 'CA' } }), 'a').join(), /Congé le lendemain/);
+  for (const seed of [1, 2]) {
+    const res = P.generate({ ...base, cells: plan.cells, carry, seed });
+    for (const [id, row] of Object.entries(res.cells)) for (let d = 1; d < 31; d++)
+      assert.ok(!(P.parseCell(row[d]).c === 'N' && P.parseCell(row[d + 1]).c === 'CA'), id + ' : nuit le ' + d + ' puis CA');
+  }
+});

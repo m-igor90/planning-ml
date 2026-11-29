@@ -20,10 +20,10 @@ Tout en français : interface, code, commentaires, messages de commit.
 - `exemple.json` : janvier 2027 tiré des documents du service, chargé au premier lancement ; `team.cycles` (5 cycles,
   codes seulement) et, par personne, `cycle`, `cycleSem`, `cycleDate`. `completerCycles()` les ajoute à une équipe
   enregistrée avant la V1.8.0.
-- `tests/planner.test.js` : `node --test tests/*.test.js` (13 tests). `node tests/bench.js [graines] [v|-] [mois]` : mesure du moteur
+- `tests/planner.test.js` : `node --test tests/*.test.js` (14 tests). `node tests/bench.js [graines] [v|-] [mois]` : mesure du moteur
   (3 mois par défaut, 12 = l'année).
 - Clé localStorage `planning-ml-v1` (distincte de `planning-test`, même origine GitHub Pages).
-- Version affichée dans l'en-tête (`Démo · V1.8.0`) et `?v=ml-1.8.0` sur `planner.js` : les augmenter ensemble.
+- Version affichée dans l'en-tête (`Démo · V1.8.1`) et `?v=ml-1.8.1` sur `planner.js` : les augmenter ensemble.
 
 ## Service modélisé
 
@@ -49,7 +49,8 @@ Tout en français : interface, code, commentaires, messages de commit.
   Préfixe `!` = case fixée. CA, FC, RsA, Rtp, JF et les lignes « trame fixe » ne sont jamais modifiés, sauf une trame
   fixe sans aucune case dans le mois : `plan.trameAuto[id]`, ligne générée et signalée « à vérifier » (bouton « Garder
   comme trame »). Un agent de nuit ne reçoit que des nuits.
-- Règles (documents « Réglementation planning ») : repos de veille après une nuit puis repos, 12 h entre deux
+- Règles (documents « Réglementation planning ») : repos de veille après une nuit puis repos (jamais de CA le lendemain
+  d'une nuit, 30 novembre 2026 : la nuit s'échange contre un jour ; la réparation du cycle essaie d'abord N → J), 12 h entre deux
   postes, 48 h sur 7 jours glissants (heures après minuit sur le lendemain ; la nuit y compte 12 h effectives,
   `hNuit48`, les 50 min étant une compensation comptée dans les heures du mois), 36 h de repos par semaine, 4 repos
   sur 2 semaines dont 2 consécutifs avec un dimanche, au plus 2 postes d'affilée (`maxSuite`, `maxSuite12` = 2 ; FC et
@@ -123,6 +124,11 @@ Avant (V1.7.0, sans cycles) : non couverts 4 / 0,5 / 0,7, alertes 1,3 / 1,7 / 1,
   tard. Congés de l'année pas encore validés : l'année générée est provisoire.
 - Agents absents de l'application (fichiers d'affectation) : remplaçantes d'autres secteurs, hors roulement.
 
+## Réponse de la responsable (30 novembre 2026), codée en V1.8.1
+
+- Pas de nuit la veille d'un congé annuel : le lendemain d'une nuit est toujours un RPV. Il faut échanger la nuit
+  contre un jour (avec la collègue de jour) ; sur janvier → mars, 5 cas en V1.8.0, 0 en V1.8.1, couverture inchangée.
+
 ## Questions en attente pour la responsable
 
 1. So et Ely : leurs trames donnent plus d'heures que leur temps théorique d'agent de nuit (32h30 × taux, nuit à
@@ -130,6 +136,8 @@ Avant (V1.7.0, sans cycles) : non couverts 4 / 0,5 / 0,7, alertes 1,3 / 1,7 / 1,
    6 semaines) est celle d'un temps plein. Comment se comptent les heures d'un agent de nuit ? Ely est-elle à 80 % ?
 2. Al (« pas 2 postes de jour d'affilée ») : son cycle lui donne des week-ends samedi + dimanche de jour ; la règle
    des week-ends l'emporte-t-elle sur sa préférence ?
+4. Après une nuit : le RPV ne peut pas être un CA ; le jour de récupération suivant (N, RPV, CA) le peut-il ? (codé :
+   oui). Un repos souhaité (RsA) le lendemain d'une nuit vaut-il RPV ? (codé : oui)
 3. Do perd des heures à cause de ses 3 jours après les nuits (−55 h sur 2027) : faut-il lui donner plus de jours ?
 
 ## Points ouverts

@@ -167,6 +167,8 @@
         nRun++;
         if (nRun > R.maxNuitsSuite && i >= off) issue('err', i, 'Plus de ' + R.maxNuitsSuite + ' nuits d’affilée', HARD);
         if (full[i + 1] !== 'N') for (k = 1; k <= a.rest; k++) { j = i + k; if (j < F && j >= off && work(j)) { issue('err', j, k === 1 ? 'Travail le lendemain d’une nuit (repos de veille obligatoire)' : 'Moins de ' + a.rest + ' jours de repos après les nuits', HARD); break; } }
+        // Le lendemain d'une nuit est toujours un RPV : jamais de congé annuel (réponse du 30 novembre 2026)
+        if (full[i + 1] === 'CA' && i + 1 >= off) issue('err', i + 1, 'Congé le lendemain d’une nuit (repos de veille obligatoire : nuit à échanger contre un jour)', HARD);
       } else nRun = 0;
     }
     // Jours de travail d'affilée
@@ -363,19 +365,26 @@
     P.forEach(function (a, p) {
       if (!a.proj) return;
       for (var i = 0; i < D; i++) if (!a.lock[i] && (a.proj[i] === 'J' || a.proj[i] === 'N')) set(p, i, a.proj[i]);
-      // Retraits essayés : un jour, ou un samedi et son dimanche ensemble (un week-end ne se défait pas à moitié)
-      var lots = [];
-      for (var j = 0; j < D; j++) if (!a.lock[j] && rows[p][j]) { lots.push([j]); if (days[j].dow === 6 && j + 1 < D && !a.lock[j + 1] && rows[p][j + 1]) lots.push([j, j + 1]); }
+      // Corrections essayées : une nuit changée en jour (nuit avant un congé : la collègue de jour pourra la reprendre),
+      // un samedi et un dimanche de nuit changés en jours, le retrait d'un jour, ou d'un samedi et de son dimanche
+      // ensemble (un week-end ne se défait pas à moitié)
+      var lots = [], jourOk = !a.s.agentNuit;
+      for (var j = 0; j < D; j++) {
+        if (a.lock[j] || !rows[p][j]) continue;
+        var we2 = days[j].dow === 6 && j + 1 < D && !a.lock[j + 1] && rows[p][j + 1];
+        if (jourOk && rows[p][j] === 'N') { lots.push([[j, 'J']]); if (we2 && rows[p][j + 1] === 'N') lots.push([[j, 'J'], [j + 1, 'J']]); }
+        lots.push([[j, '']]); if (we2) lots.push([[j, ''], [j + 1, '']]);
+      }
       var pen = checkRow(st, a, rows[p], units[p]), garde = 0;
       while (pen >= HARD && garde++ < D) {
         var bl = null, bp = pen;
         lots.forEach(function (l) {
-          if (l.some(function (x) { return !rows[p][x]; })) return;
-          var v = l.map(function (x) { return get(p, x); }); l.forEach(function (x) { set(p, x, ''); });
-          var q = checkRow(st, a, rows[p], units[p]); l.forEach(function (x, n) { set(p, x, v[n]); });
+          if (l.some(function (x) { return !rows[p][x[0]] || rows[p][x[0]] === x[1]; })) return;
+          var v = l.map(function (x) { return get(p, x[0]); }); l.forEach(function (x) { set(p, x[0], x[1]); });
+          var q = checkRow(st, a, rows[p], units[p]); l.forEach(function (x, n) { set(p, x[0], v[n]); });
           if (q < bp && q <= pen - HARD / 2) { bp = q; bl = l; } // seulement s'il lève une règle bloquante
         });
-        if (!bl) break; bl.forEach(function (x) { set(p, x, ''); }); pen = bp;
+        if (!bl) break; bl.forEach(function (x) { set(p, x[0], x[1]); }); pen = bp;
       }
       pPen[p] = pen;
     });
