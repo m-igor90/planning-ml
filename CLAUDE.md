@@ -20,10 +20,10 @@ Tout en français : interface, code, commentaires, messages de commit.
 - `exemple.json` : janvier 2027 tiré des documents du service, chargé au premier lancement ; `team.cycles` (5 cycles,
   codes seulement) et, par personne, `cycle`, `cycleSem`, `cycleDate`. `completerCycles()` les ajoute à une équipe
   enregistrée avant la V1.8.0.
-- `tests/planner.test.js` : `node --test tests/*.test.js` (14 tests). `node tests/bench.js [graines] [v|-] [mois]` : mesure du moteur
+- `tests/planner.test.js` : `node --test tests/*.test.js` (16 tests). `node tests/bench.js [graines] [v|-] [mois]` : mesure du moteur
   (3 mois par défaut, 12 = l'année).
 - Clé localStorage `planning-ml-v1` (distincte de `planning-test`, même origine GitHub Pages).
-- Version affichée dans l'en-tête (`Démo · V1.8.1`) et `?v=ml-1.8.1` sur `planner.js` : les augmenter ensemble.
+- Version affichée dans l'en-tête (`Démo · V1.8.2`) et `?v=ml-1.8.2` sur `planner.js` : les augmenter ensemble.
 
 ## Service modélisé
 
@@ -128,6 +128,8 @@ Avant (V1.7.0, sans cycles) : non couverts 4 / 0,5 / 0,7, alertes 1,3 / 1,7 / 1,
 
 - Pas de nuit la veille d'un congé annuel : le lendemain d'une nuit est toujours un RPV. Il faut échanger la nuit
   contre un jour (avec la collègue de jour) ; sur janvier → mars, 5 cas en V1.8.0, 0 en V1.8.1, couverture inchangée.
+- Après le RPV, un CA est possible. RsA le lendemain d'une nuit : au cas par cas ; V1.8.2 : le générateur l'évite
+  (alerte légère, coût 300), une nuit posée à la main est acceptée sans alerte (7 cas sur 9 mois en V1.8.1, 1 en V1.8.2).
 
 ## Questions en attente pour la responsable
 
@@ -136,8 +138,9 @@ Avant (V1.7.0, sans cycles) : non couverts 4 / 0,5 / 0,7, alertes 1,3 / 1,7 / 1,
    6 semaines) est celle d'un temps plein. Comment se comptent les heures d'un agent de nuit ? Ely est-elle à 80 % ?
 2. Al (« pas 2 postes de jour d'affilée ») : son cycle lui donne des week-ends samedi + dimanche de jour ; la règle
    des week-ends l'emporte-t-elle sur sa préférence ?
-4. Après une nuit : le RPV ne peut pas être un CA ; le jour de récupération suivant (N, RPV, CA) le peut-il ? (codé :
-   oui). Un repos souhaité (RsA) le lendemain d'une nuit vaut-il RPV ? (codé : oui)
+4. Le 30 novembre, la responsable a dit qu'après le RPV « le jour suivant peut être n'importe quel horaire, CA, nuit,
+   jour, Rtp », alors que le 29 elle demandait RPV puis récup avant de retravailler, et que les 5 cycles ont toujours
+   un RH ou RC après le RPV. Codé : RPV puis un repos avant un poste (inchangé), CA permis après le RPV. À confirmer.
 3. Do perd des heures à cause de ses 3 jours après les nuits (−55 h sur 2027) : faut-il lui donner plus de jours ?
 
 ## Points ouverts

@@ -169,6 +169,9 @@
         if (full[i + 1] !== 'N') for (k = 1; k <= a.rest; k++) { j = i + k; if (j < F && j >= off && work(j)) { issue('err', j, k === 1 ? 'Travail le lendemain d’une nuit (repos de veille obligatoire)' : 'Moins de ' + a.rest + ' jours de repos après les nuits', HARD); break; } }
         // Le lendemain d'une nuit est toujours un RPV : jamais de congé annuel (réponse du 30 novembre 2026)
         if (full[i + 1] === 'CA' && i + 1 >= off) issue('err', i + 1, 'Congé le lendemain d’une nuit (repos de veille obligatoire : nuit à échanger contre un jour)', HARD);
+        // Repos souhaité le lendemain d'une nuit : au cas par cas (réponse du 30 novembre) ; le générateur l'évite,
+        // une nuit posée à la main est acceptée sans alerte
+        if (full[i + 1] === 'RsA' && i >= off && !a.lock[i - off]) issue('warn', i + 1, 'Nuit la veille d’un repos souhaité (le RsA devient le repos de veille)', 300);
       } else nRun = 0;
     }
     // Jours de travail d'affilée

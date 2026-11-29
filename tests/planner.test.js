@@ -176,3 +176,10 @@ test('nuit puis congé : interdit (repos de veille obligatoire) ; la génératio
       assert.ok(!(P.parseCell(row[d]).c === 'N' && P.parseCell(row[d + 1]).c === 'CA'), id + ' : nuit le ' + d + ' puis CA');
   }
 });
+
+test('repos souhaité le lendemain d’une nuit : évité par le générateur, accepté s’il est posé à la main', () => {
+  const tout = c => ev({ a: c }).issues.filter(i => i.sid === 'a').map(i => i.lvl + ' ' + i.txt).join(' | ');
+  assert.match(tout({ 3: 'N', 4: 'RsA' }), /warn Nuit la veille d’un repos souhaité/);
+  assert.doesNotMatch(tout({ 3: '!N', 4: 'RsA' }), /repos souhaité/, 'nuit fixée à la main : au cas par cas');
+  assert.doesNotMatch(tout({ 3: 'N', 4: 'RPV', 5: 'CA' }), /lendemain/, 'après le RPV, un congé est possible');
+});
