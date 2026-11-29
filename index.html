@@ -72,6 +72,10 @@ button { cursor: pointer; }
 @media (max-width: 600px) { .status { justify-content: flex-start; } }
 .status .save { border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 3px 9px; font-size: 12px; font-weight: 600; color: var(--accent); }
 .status .save:hover { border-color: var(--accent); }
+.status .theme { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.status .theme button { border: 0; background: var(--surface); color: var(--muted); padding: 3px 8px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.status .theme button + button { border-left: 1px solid var(--line); }
+.status .theme button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .status.warn #saveInfo { color: var(--warn); font-weight: 600; }
 .status.warn .dot { background: var(--warn); }
 
@@ -353,10 +357,11 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
   .grid .flag-warn, .cell.wished::before { background: none; border: 0; }
 }
 </style>
+<script>try { var th = localStorage.getItem('planning-ml-theme'); if (th === 'light' || th === 'dark') document.documentElement.setAttribute('data-theme', th); } catch (e) { }</script>
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <span class="eyebrow">Démo · V1.7.0 · Néo &amp; Kang</span>
+      <span class="eyebrow">Démo · V1.7.1 · Néo &amp; Kang</span>
       <h1>Planning du service</h1>
     </div>
     <div class="month">
@@ -364,7 +369,7 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
       <h2 id="monthTitle">…</h2>
       <button class="iconbtn" id="next" aria-label="Mois suivant">›</button>
     </div>
-    <div class="status off" id="status"><span class="dot"></span><span id="statusTxt">Chargement…</span><span id="saveInfo"></span><button class="save" id="saveBtn" type="button" title="Télécharger une copie de toutes les données (équipe, règles, tous les mois) : à garder en lieu sûr, à réimporter si le navigateur est effacé">Sauvegarder</button></div>
+    <div class="status off" id="status"><span class="dot"></span><span id="statusTxt">Chargement…</span><span id="saveInfo"></span><button class="save" id="saveBtn" type="button" title="Télécharger une copie de toutes les données (équipe, règles, tous les mois) : à garder en lieu sûr, à réimporter si le navigateur est effacé">Sauvegarder</button><span class="theme" id="theme" role="group" aria-label="Affichage"><button type="button" data-th="auto" title="Suit le réglage de l’appareil">Auto</button><button type="button" data-th="light">Clair</button><button type="button" data-th="dark">Sombre</button></span></div>
   </header>
 
   <div class="toolbar" id="toolbar">
@@ -381,8 +386,6 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
   <div class="palette" id="palette"></div>
   <div class="hint palette-hint" id="paletteHint">Touchez une case pour y poser le code choisi. Plusieurs jours : glissez de la première à la dernière case (au doigt : appui long, puis glisser).</div>
   <div class="gridwrap" id="gridwrap"><div class="empty">Chargement du planning…</div></div>
-
-  <section class="panel" id="kpi" aria-labelledby="kpiTitle"></section>
 
   <section class="panel" id="exportPanel" hidden>
     <h3>Export CSV</h3>
@@ -405,11 +408,13 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
       <p class="note">Touchez un chiffre des lignes « Jour » ou « Nuit » pour voir qui peut prendre le poste. Le générateur garde les cases saisies à la main (coin bleu), les congés, formations et repos souhaités, et les trames fixes.</p>
     </section>
   </div>
+
+  <section class="panel" id="kpi" aria-labelledby="kpiTitle"></section>
 </div>
 <dialog class="wdlg" id="dlg" aria-labelledby="dlgTitle"></dialog>
 <div class="toast" id="toast" hidden></div>
 
-<script src="planner.js?v=ml-1.7.0"></script>
+<script src="planner.js?v=ml-1.7.1"></script>
 <script>
 (function () {
   'use strict';
@@ -1093,6 +1098,13 @@ textarea.note-in { width: 100%; min-height: 54px; border: 1px solid var(--line);
     e.preventDefault(); undo(); toast('Modification annulée');
   });
   $('saveBtn').onclick = sauvegarder;
+  /* Thème choisi sur cet appareil (Auto = celui du téléphone ou de l'ordinateur) */
+  function theme(t) {
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); else { t = 'auto'; document.documentElement.removeAttribute('data-theme'); }
+    Array.prototype.forEach.call($('theme').querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-th') === t)); });
+  }
+  theme(document.documentElement.getAttribute('data-theme'));
+  $('theme').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var t = b.getAttribute('data-th'); theme(t); try { if (t === 'auto') localStorage.removeItem('planning-ml-theme'); else localStorage.setItem('planning-ml-theme', t); } catch (x) { } };
   $('genBtn').onclick = generate; $('undoBtn').onclick = undo; $('clearBtn').onclick = clearGenerated;
   $('printBtn').onclick = function () { window.print(); };
   $('exportBtn').onclick = exportCsv;

@@ -8,16 +8,17 @@ Tout en français : interface, code, commentaires, messages de commit.
 ## Organisation
 
 - `index.html` : page unique (styles, interface). Pas de dépendance ni d'étape de build.
-  Sous la grille, panneau « Indicateurs » (`renderKpi`, `statsMois`, `suiviMois`) : couverture, heures, cumul TTE,
+  En bas de page (après équipe, règles, contrôles, légende), panneau « Indicateurs » (`renderKpi`, `statsMois`, `suiviMois`) : couverture, heures, cumul TTE,
   vacataire, renforts, absences, équité nuits/week-ends, suivi des mois planifiés. Saisie par glisser (`paintRange`),
   largeur des jours ajustée à l'écran (`ajusterLargeur`).
+  Thème Auto / Clair / Sombre dans l'en-tête (`theme`, clé localStorage `planning-ml-theme`, propre à l'appareil).
 - `planner.js` : moteur (`window.Planner` / `module.exports`) : `generate`, `evaluate`, `candidates`
   (« Qui peut venir ? »), `theoretical`, `holidaysDefault` (France). Construction gloutonne puis recuit simulé,
   environ 1 s pour un mois.
 - `exemple.json` : janvier 2027 tiré des documents du service, chargé au premier lancement.
 - `tests/planner.test.js` : `node --test tests/*.test.js` (9 tests). `node tests/bench.js` : mesure du moteur sur 3 mois.
 - Clé localStorage `planning-ml-v1` (distincte de `planning-test`, même origine GitHub Pages).
-- Version affichée dans l'en-tête (`Démo · V1.7.0`) et `?v=ml-1.7.0` sur `planner.js` : les augmenter ensemble.
+- Version affichée dans l'en-tête (`Démo · V1.7.1`) et `?v=ml-1.7.1` sur `planner.js` : les augmenter ensemble.
 
 ## Service modélisé
 
@@ -89,31 +90,39 @@ Avant V1.4.0 : So et Ely (trames fixes de nuit) restaient à 0 h dès février, 
 - Règle ajoutée : ne pas couper les week-ends et au plus un week-end sur deux travaillé ; la nuit du vendredi compte
   comme week-end.
 
-## Questions en attente pour la responsable
+## Réponses de la responsable (29 novembre 2026) : règles à coder, en attente de la trame annuelle
 
-1. Quelle est la 4e équipe ?
-1b. Week-ends : avec la règle « un sur deux, non coupés », janvier laisse 2 à 5 nuits de week-end sans personne (AP et
-    IDE de Kang surtout) : vacataire, renfort, ou exception acceptée (qui, combien de fois) ? La trame de So enchaîne
-    les nuits des vendredis 1er et 8 : à modifier ? Une nuit du vendredi seule (samedi de veille, dimanche libre) est-elle
-    un week-end « entier » ? Samedi de jour puis dimanche de nuit : accepté ?
-2. Nature des repos : 2 RH par semaine (lundi-dimanche), le dimanche d'abord ? Rtp = (100 − taux) % des jours ouvrés
-   du mois ? JF sur un férié non travaillé ? RC pour tous les autres repos ? Le RPV reste-t-il RPV sur le planning rendu ?
-3. Repos souhaités (RsA) : sur le planning rendu, faut-il les transformer en RH ou RC ? (codé : RsA reste affiché)
-4. Arrêt maladie : faut-il un code, et comment compter ses heures (le poste prévu, ou 7 h par jour) ?
-5. Lo du 1er au 3 janvier au SAU : ses heures comptent-elles dans son compteur ici ? (codé : 0 h dans ce planning)
-6. Sa : quel est son week-end de référence ? (codé : suite du mois précédent, sinon celui qui heurte le moins ses congés)
-7. Congé posé en glissant sur une semaine : CA, FC et Rtp ne sont posés que du lundi au vendredi, hors fériés. Les CA
-   se comptent-ils en jours ouvrés, ou faut-il aussi les poser le samedi ou le week-end ?
-8. Trames fixes (So, Ely) : suivent-elles un cycle (2, 3, 4 semaines ?) à prolonger automatiquement, ou sont-elles
-   refaites chaque mois ? (codé : si la trame du mois n'est pas saisie, la ligne est générée et signalée « à vérifier »)
-9. Agent de nuit : peut-il exceptionnellement faire un jour (J) ? (codé : jamais)
-10. Rattrapage des heures : au plus 24 h par mois et par personne vers le solde visé ; avec l'exemple, le cumul de
-    l'équipe passe d'environ 1 150 h fin janvier à 700-850 h fin février. Est-ce le bon rythme ?
-11. Vacataire (Ann) : plafond d'heures par mois, jours possibles ? (codé : dernier recours, sans compteur)
-12. Indicateurs : lesquels sont suivis ou demandés (direction des soins, contrôle de gestion) : couverture, heures
-    supplémentaires, recours à la vacataire ou à l'intérim, absentéisme ? Sous quelle forme ?
-13. Jour férié travaillé : compensation à poser automatiquement ?
-14. Impression : affichage au mur ? Une page A4 paysage suffit-elle, ou faut-il de l'A3 ?
+Ne pas coder avant d'avoir reçu la trame prévisionnelle annuelle (cycle des week-ends et horaires prévus, validé par
+les syndicats, à dérouler sur l'année) : la génération devra coller au mieux à cette trame.
+
+- Règles incontournables : 48 h sur 7 jours glissants ; après des nuits RPV puis une récup avant de retravailler ; au
+  plus 2 postes d'affilée (2 J, 2 N ou J puis N ; FC et Ext comptent comme postes), au moins 1 repos ensuite ; un
+  week-end sur deux. Heures sup acceptées mais à limiter (jamais pour la vacataire).
+- Pour combler un manque : renfort Néo ↔ Kang, puis vacataire, puis heures sup.
+- Week-end : la nuit du vendredi seule (compte comme week-end travaillé ; nuit du jeudi + vendredi permise, pas
+  vendredi + samedi), ou samedi + dimanche de même nature (2 J ou 2 N). Samedi J + dimanche N interdit.
+- Cycle des week-ends : chaque agent travaille les week-ends de semaine paire ou impaire (trame annuelle), à partir
+  du 9-10 janvier 2027 (avant : desiderata des fêtes). Week-end ajouté hors cycle quand il manque du monde : de
+  préférence une nuit du vendredi seule, à quelqu'un dont ce n'est pas le week-end (deux week-ends de suite acceptés,
+  souvent inévitables). Manque samedi + dimanche de nuit : la personne prévue la nuit du vendredi passe en samedi +
+  dimanche de nuit ; celle prévue en nuit passe en jour s'il manque le jour.
+- Week-end entouré de CA (CA le vendredi et le lundi) : non travaillé, compte comme non travaillé ; reporté avant ou
+  après selon les manques. Cas de janvier : Mar et Ta (CA 4-8 et 11), le générateur les faisait travailler les 9-10.
+- Repos : samedi/dimanche non travaillé = RH (jamais RC) ; lendemain de nuit = RPV ; Rtp (temps partiel) ; JF ; RC
+  pour le reste en semaine. RsA restent affichés (comptés).
+- Do : 3 jours non travaillés après des nuits, RPV compris (médecine du travail, déjà codé). Sa : jamais de nuit
+  (médecine du travail), week-ends de jour, un sur deux, premier les 9-10 janvier (`weTravailRef`).
+- Vacataire (Ann) : Néo seulement, jamais de nuit, jamais 2 postes d'affilée sauf samedi + dimanche, 1 week-end par
+  mois, 9 postes par mois au plus, 1 000 h par an ; sert aux manques et à éviter les heures sup des autres. À ajouter :
+  plafond de 9 postes et indicateur des heures cumulées sur l'année (sur 1 000 h).
+- Trames fixes de nuit (So, Ely) : à respecter telles quelles (cycle de 8 semaines, trame à venir) ; les deux
+  vendredis de suite de So sont un choix de l'équipe : pas d'alerte de week-end sur une trame fixe.
+- Lo du 1er au 3 janvier : en récup (pas de poste au SAU), à repasser de Ext en repos.
+- Rattrapage : 2 postes (24 h) par mois au plus, inchangé ; Eme garde ses heures (solde visé 65).
+- Temps théorique : 7 h par jour ouvré, férié exclu (janvier 2027 = 140 h à 100 %), inchangé. Aucune compensation de
+  férié travaillé. Agents de nuit : jamais de jour sur un planning généré. Arrêts maladie : plus tard (réduiront le
+  théorique). 4e équipe : plus tard. Impression : sans objet pour l'instant. Sécurité / RGPD : plus tard (voir
+  conversation : exemple public avec notes personnelles, à traiter quand la responsable le décidera).
 
 ## Points ouverts
 

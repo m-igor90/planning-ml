@@ -21,7 +21,7 @@ En ligne : https://m-igor90.github.io/planning-ml/
 - **Compteurs** par personne : heures / temps théorique, solde du mois, cumul (TTE reporté), nuits, week-ends.
 - **Contrôles** : liste des alertes réglementaires et des préférences non respectées ; les cases concernées sont
   surlignées.
-- **Indicateurs** (sous la grille) : couverture, heures et cumul de l'équipe, vacataire, renforts, absences, équité des
+- **Indicateurs** (en bas de page) : couverture, heures et cumul de l'équipe, vacataire, renforts, absences, équité des
   nuits et des week-ends, suivi des mois planifiés.
 - **Imprimer** (une page A4 paysage, en couleurs) et **Exporter (CSV)** pour Excel.
 - **Sauvegarder** (en haut à droite) : télécharge toutes les données dans un fichier daté ; un rappel s'affiche après
