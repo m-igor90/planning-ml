@@ -92,6 +92,8 @@ Avant V1.4.0 : So et Ely (trames fixes de nuit) restaient à 0 h dès février, 
 
 ## Réponses de la responsable (29 novembre 2026) : règles à coder, en attente de la trame annuelle
 
+But (29 novembre) : un générateur pour toute l'année, pas seulement janvier : dérouler la trame annuelle mois après
+mois, enchaîner les compteurs (cumul, alternance des week-ends, heures annuelles de la vacataire), mesurer sur 12 mois.
 Ne pas coder avant d'avoir reçu la trame prévisionnelle annuelle (cycle des week-ends et horaires prévus, validé par
 les syndicats, à dérouler sur l'année) : la génération devra coller au mieux à cette trame.
 
