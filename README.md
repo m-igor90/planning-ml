@@ -60,7 +60,8 @@ générateur en fait un jour, une nuit ou un repos selon les manques et les heur
   à partir de son n° de semaine à une date (fichier « Affectation des roulements »). Le générateur part du cycle et
   ne s'en écarte que pour les congés, les règles et les manques ; les temps partiels perdent d'abord les B100.
 - Couverture par unité, fonction et poste (réglable) : Néo 2 IDE/PDE de jour et de nuit ; Kang 1 IDE/PDE
-  et 1 AP de jour et de nuit. Pour un manque : renfort d'une personne polyvalente, puis vacataire, puis heures
+  et 1 AP de jour et de nuit. Impératif n° 1 : tous les postes couverts ; pour y arriver, le générateur enfreint
+  plutôt une règle souple (week-end ajouté, signalé) mais jamais une règle bloquante. Pour un manque : renfort d'une personne polyvalente, puis vacataire, puis heures
   supplémentaires.
 - Repos de veille après une nuit (jamais un congé annuel : la nuit s'échange alors contre un jour), puis un repos
   (2 jours au total, réglable par personne) ; 12 h entre deux postes ;

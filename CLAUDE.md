@@ -23,7 +23,7 @@ Tout en français : interface, code, commentaires, messages de commit.
 - `tests/planner.test.js` : `node --test tests/*.test.js` (16 tests). `node tests/bench.js [graines] [v|-] [mois]` : mesure du moteur
   (3 mois par défaut, 12 = l'année).
 - Clé localStorage `planning-ml-v1` (distincte de `planning-test`, même origine GitHub Pages).
-- Version affichée dans l'en-tête (`Démo · V1.8.2`) et `?v=ml-1.8.2` sur `planner.js` : les augmenter ensemble.
+- Version affichée dans l'en-tête (`Démo · V1.8.3`) et `?v=ml-1.8.3` sur `planner.js` : les augmenter ensemble.
 
 ## Service modélisé
 
@@ -58,7 +58,7 @@ Tout en français : interface, code, commentaires, messages de commit.
   cible en plus de l'écart au carré).
 - Week-ends (27 et 29 novembre 2026, désactivables dans « Règles » : `weEntier`, `weUnSurDeux`) : week-end = nuit du
   vendredi + samedi + dimanche. Formes permises : nuit du vendredi seule (nuit du jeudi permise), ou samedi + dimanche
-  du même poste ; autre forme = alerte, coût 6000 (plus qu'un poste vide, 5000 : « jamais de week-end coupé »).
+  du même poste ; autre forme = alerte, coût 12000 (plus qu'un week-end ajouté, moins qu'un poste vide).
   Deux de suite : nuit du vendredi seule ajoutée = alerte légère (`warn`, 3000), sinon alerte forte (9000) ; trames
   fixes non contrôlées. Week-end entre deux semaines de CA (vendredi et lundi) : bloquant. Le recuit change aussi la
   forme d'un week-end et échange des week-ends entiers entre collègues.
@@ -83,12 +83,13 @@ Tout en français : interface, code, commentaires, messages de commit.
 ## Résultat de référence (janvier 2027)
 
 Prévisionnel du service : 14 postes non couverts, 41 alertes, écart moyen à la cible 39 h.
-V1.8.0 (cycles, `node tests/bench.js`, 6 graines, 120 000 itérations, 1,8 s par mois), janvier → mars : non couverts
-0,8 / 0 / 0,2, alertes 0 / 0 / 0, écart moyen à la cible 17, 7 et 12 h, dispersion des cumuls (hors vacataire et
-trames fixes) 20, 20 et 15 h, écarts au cycle 73 / 49 / 42, vacataire 104 / 14 / 0 h.
-Année 2027 (`node tests/bench.js 2 - 12`) : 3 postes non couverts sur l'année (janvier, mars, mai), alertes 0 sauf
-une en juin, dispersion des cumuls stable entre 14 et 20 h ; cumul de So +245 h et d'Ely +432 h en fin d'année
-(trames fixes, question 1). Écarts au cycle : surtout Al (pas 2 J d'affilée), Emi (mercredi et week-ends), Do.
+V1.8.3 (cycles, couverture d'abord, `node tests/bench.js`, 6 graines, 1,8 s par mois), janvier → mars : non couverts
+0 / 0 / 0, alertes 1,3 / 0,3 / 0 (deux week-ends de suite surtout), écart moyen à la cible 17, 6 et 12 h, dispersion
+des cumuls (hors vacataire et trames fixes) 19, 19 et 14 h, écarts au cycle 79 / 60 / 47, vacataire 104 / 12 / 0 h.
+Année 2027 (`node tests/bench.js 2 - 12`) : 0 poste non couvert, 0 à 2 alertes par mois, dispersion des cumuls entre
+12 et 19 h. Sur une année (autre graine) : 13 nuits du vendredi ajoutées (alerte légère), 3 week-ends samedi +
+dimanche de suite, 2 week-ends coupés. Cumul de So +245 h et d'Ely +432 h en fin d'année (trames fixes, question 1).
+V1.8.0 à V1.8.2 : 0,2 à 0,8 poste non couvert par mois en moyenne, presque sans alerte.
 Plannings de la V1.7 contrôlés avec les règles de la V1.8.0 : 33 à 65 alertes par mois (dont 26 à 44 fois plus de
 2 postes d'affilée), 277 à 327 écarts au cycle.
 Avant (V1.7.0, sans cycles) : non couverts 4 / 0,5 / 0,7, alertes 1,3 / 1,7 / 1,5, écart 19, 4 et 6 h.
@@ -130,6 +131,13 @@ Avant (V1.7.0, sans cycles) : non couverts 4 / 0,5 / 0,7, alertes 1,3 / 1,7 / 1,
   contre un jour (avec la collègue de jour) ; sur janvier → mars, 5 cas en V1.8.0, 0 en V1.8.1, couverture inchangée.
 - Après le RPV, un CA est possible. RsA le lendemain d'une nuit : au cas par cas ; V1.8.2 : le générateur l'évite
   (alerte légère, coût 300), une nuit posée à la main est acceptée sans alerte (7 cas sur 9 mois en V1.8.1, 1 en V1.8.2).
+
+## Réponse de la responsable (30 novembre 2026, suite), codée en V1.8.3
+
+- Impératif n° 1 : 100 % des postes couverts, aucune alerte « poste à couvrir ». Poste vide = 40000 (`MANQUE`), plus
+  que toute règle souple (forme du week-end 12000, deux week-ends de suite 9000, nuit du vendredi ajoutée 3000, cycle,
+  heures), moins qu'une règle bloquante (HARD) ; jusqu'à 4 calculs de plus tant qu'un poste reste vide
+  (`essaisManque`). Janvier, 12 graines : 6 sur 12 avec 1 ou 2 postes vides en V1.8.2, 0 en V1.8.3.
 
 ## Questions en attente pour la responsable
 

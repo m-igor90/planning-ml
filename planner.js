@@ -17,7 +17,7 @@
   function trameActive(s, plan) { return !!s.trameFixe && !(plan && plan.trameAuto && plan.trameAuto[s.id]); }
   var DEFAULT_RULES = {
     hJour: 12, hNuit: 12 + 50 / 60, hNuit48: 12, hB: 7, max7j: 48, maxSuite12: 2, maxSuite: 2, maxNuitsSuite: 2,
-    reposApresNuit: 2, rattrapageMax: 24, weEntier: 1, weUnSurDeux: 1, iterations: 120000, restarts: 2
+    reposApresNuit: 2, rattrapageMax: 24, weEntier: 1, weUnSurDeux: 1, iterations: 120000, restarts: 2, essaisManque: 4
   };
 
   function rulesOf(r) { var o = {}, k; for (k in DEFAULT_RULES) o[k] = DEFAULT_RULES[k]; for (k in (r || {})) if (r[k] !== undefined && r[k] !== null && r[k] !== '') o[k] = r[k]; return o; }
@@ -234,8 +234,8 @@
     // Week-ends (nuit du vendredi, samedi, dimanche), réponses de la responsable du 29 novembre 2026 :
     // - travaillé = nuit du vendredi, ou travail le samedi ou le dimanche ;
     // - forme : la nuit du vendredi seule (samedi de veille, dimanche libre ; nuit du jeudi permise), ou samedi et
-    //   dimanche du même poste (2 jours ou 2 nuits). Forme incorrecte : non bloquante pendant la recherche, mais plus
-    //   coûteuse qu'un poste non couvert (6000 contre 5000 : « jamais de week-end coupé ») ;
+    //   dimanche du même poste (2 jours ou 2 nuits). Forme incorrecte : non bloquante pendant la recherche, plus
+    //   coûteuse qu'un week-end ajouté (12000 contre 9000 : « jamais de week-end coupé »), moins qu'un poste vide ;
     // - au plus un sur deux. Week-end ajouté quand il manque du monde : de préférence une nuit du vendredi seule
     //   (alerte légère), sinon alerte forte ; les trames fixes (So, Ely) ne sont pas contrôlées ;
     // - week-end entre deux congés (CA le vendredi et le lundi) : jamais travaillé.
@@ -257,7 +257,7 @@
       if (!dansMois) return;
       if (x >= 1 && x + 2 < F && full[x - 1] === 'CA' && full[x + 2] === 'CA' && (work(x) || work(x + 1))) issue('err', lieu, 'Week-end entre deux semaines de congés (CA le vendredi et le lundi) : non travaillé', HARD);
       if (a.trame) return;
-      var fm = forme(x); if (+R.weEntier && t && fm) issue('err', lieu, fm, 6000);
+      var fm = forme(x); if (+R.weEntier && t && fm) issue('err', lieu, fm, 12000);
       if (+R.weUnSurDeux && k > 0 && t && weTrav(sams[k - 1])) {
         if (vendSeul(x) || vendSeul(sams[k - 1])) issue('warn', lieu, 'Deux week-ends de suite (week-end ajouté : nuit du vendredi seule)', 3000);
         else issue('err', lieu, 'Deux week-ends de suite travaillés (au plus un sur deux)', 9000);
@@ -310,11 +310,19 @@
     });
     return o;
   }
+  var MANQUE = 40000;
+  function manquants(st, rows, units, di) {
+    var cov = coverDay(st, rows, units, di), n = 0;
+    st.units.forEach(function (u) { ['inf', 'ap'].forEach(function (G) { POSTES.forEach(function (P) { n += Math.max(0, needOf(st, u.id, G, P) - (cov[u.id + '|' + G + '|' + P] || 0)); }); }); });
+    return n;
+  }
   function coverPen(st, rows, units, di) {
     var cov = coverDay(st, rows, units, di), pen = 0, day = st.info.days[di];
     st.units.forEach(function (u) { ['inf', 'ap'].forEach(function (G) { POSTES.forEach(function (P) {
       var need = needOf(st, u.id, G, P, day), have = cov[u.id + '|' + G + '|' + P] || 0;
-      if (have < need) pen += 5000 * (need - have); else if (have > need) pen += 600 * (have - need);
+      // Poste non couvert : impératif n° 1 (réponse du 30 novembre 2026), plus coûteux que toute règle souple
+      // (week-end ajouté, forme du week-end, heures, cycle), moins qu'une règle bloquante (HARD)
+      if (have < need) pen += MANQUE * (need - have); else if (have > need) pen += 600 * (have - need);
     }); }); });
     return pen;
   }
@@ -325,7 +333,10 @@
   function generate(opts) {
     var st = buildState(opts), R = st.R, D = st.info.D, P = st.people, rand = rng(opts.seed || Date.now());
     var best = null;
-    for (var rs = 0; rs < Math.max(1, R.restarts); rs++) {
+    // Essais supplémentaires (essaisManque) tant qu'un poste reste non couvert
+    var nbEssais = Math.max(1, R.restarts), manque = function (r) { var n = 0; for (var i = 0; i < D; i++) n += manquants(st, r.rows, r.units, i); return n; };
+    for (var rs = 0; rs < nbEssais + Math.max(0, +R.essaisManque || 0); rs++) {
+      if (rs >= nbEssais && manque(best) === 0) break;
       var res = solve(st, rand);
       if (!best || res.score < best.score) best = res;
     }

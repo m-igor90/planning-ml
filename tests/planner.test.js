@@ -118,12 +118,15 @@ test('week-ends : au plus un sur deux (nuit du vendredi comprise), jamais coupé
   assert.doesNotMatch(t({ 7: 'N', 8: 'N', 9: 'RPV' }), /week-end/i, 'nuits du jeudi et du vendredi');
   assert.doesNotMatch(t({ 15: 'N', 16: 'RPV' }), /coupé|de suite/, 'nuit du vendredi seule');
   assert.strictEqual(t({ 2: 'J', 3: 'J', 16: 'N', 17: 'N', 30: 'J', 31: 'J' }).match(/week-end/gi), null);
-  // janvier de l'exemple : pas de week-end de suite sur samedi + dimanche, pas d'alerte sur la trame fixe de So
-  const res = P.generate({ ...base, cells: plan.cells, carry, seed: 3 });
-  const e = P.evaluate({ ...base, cells: res.cells, carry });
-  assert.deepStrictEqual(e.issues.filter(i => /de suite travaillés|coupé|même poste|se fait seule/.test(i.txt)).map(i => i.sid + ' ' + i.d + ' ' + i.txt), []);
-  assert.ok(!e.issues.some(i => i.sid === 'So'), 'trame fixe de So sans alerte');
-  assert.ok(e.missing <= 6, e.missing + ' postes non couverts');
+  // janvier de l'exemple : tous les postes couverts d'abord (impératif n° 1), quitte à un week-end signalé ;
+  // pas d'alerte sur la trame fixe de So
+  for (const seed of [3, 4, 5]) {
+    const res = P.generate({ ...base, cells: plan.cells, carry, seed });
+    const e = P.evaluate({ ...base, cells: res.cells, carry });
+    assert.strictEqual(e.missing, 0, 'graine ' + seed + ' : ' + e.missing + ' postes non couverts');
+    assert.ok(!e.issues.some(i => i.sid === 'So'), 'trame fixe de So sans alerte');
+    assert.ok(e.issues.filter(i => i.sid && i.lvl === 'err').length <= 3, 'peu d’alertes de week-end');
+  }
 });
 
 test('cycles : semaine du cycle au 1er janvier 2028, déroulée en arrière jusqu’à janvier 2027', () => {
